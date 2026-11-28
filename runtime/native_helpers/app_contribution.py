@@ -16,7 +16,32 @@ from med_autocast import ContractError, local_path, mapping
 import yaml
 
 
+def _ensure_opl_client() -> None:
+    try:
+        import opl_client  # noqa: F401
+        return
+    except ModuleNotFoundError:
+        pass
+    candidates: list[Path] = []
+    for env_var in ('OPL_PYTHON_CLIENT_DIR', 'OPL_PYTHON_SDK_ROOT'):
+        env_path = os.environ.get(env_var, '').strip()
+        if env_path:
+            candidates.append(Path(env_path))
+    for repo_var in ('OPL_FRAMEWORK_ROOT', 'OPL_OWNER_REPO_ROOT'):
+        repo_path = os.environ.get(repo_var, '').strip()
+        if repo_path:
+            candidates.append(Path(repo_path) / 'sdks/python-client/src')
+    for parent in Path(__file__).resolve().parents:
+        candidates.append(parent / '.worktrees/opl-v2/sdks/python-client/src')
+        candidates.append(parent / 'one-person-lab/sdks/python-client/src')
+    for candidate in candidates:
+        if (candidate / 'opl_client/__init__.py').is_file() and str(candidate) not in sys.path:
+            sys.path.insert(0, str(candidate))
+            return
+
+
 try:
+    _ensure_opl_client()
     from opl_client import helpers as opl_helpers
 except ModuleNotFoundError as exc:
     if exc.name != 'opl_client':
@@ -32,6 +57,11 @@ PACKAGE_ID = 'med-autocast'
 
 
 def resolve_workspace_root() -> Path:
+    if opl_helpers is not None and hasattr(opl_helpers, 'resolve_workspace_root'):
+        resolved = opl_helpers.resolve_workspace_root()
+        if resolved is None:
+            raise ContractError('请先选择已登记制作工作区')
+        return resolved
     selected = Path(os.environ.get('OPL_PROFILE_WORKSPACE', ''))
     if not selected.is_absolute():
         raise ContractError('请先选择已登记制作工作区')

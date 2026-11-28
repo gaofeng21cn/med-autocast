@@ -830,6 +830,8 @@ export function drawForegroundDesk(
   frontLipTopY: number;
   /** 桌檐下沿暗线 / 垂直前挡板起始线（约 topY + dh * 0.235） */
   frontPanelTopY: number;
+  /** 桌前立面结论标牌安全顶沿（frontPanelTopY + 34，360px 缩略图下与桌棱暗线留足净空且避让底部 38px 字幕） */
+  frontPanelCardTopY: number;
   /** 纯墙面结论标牌安全底沿（墙面标牌 bottomY <= 此值，防骑跨桌后沿） */
   wallSafeBottomY: number;
 } {
@@ -869,12 +871,14 @@ export function drawForegroundDesk(
     stage.tracking = prevTracking;
   }
 
+  const frontPanelTopY = Math.round(topY + dh * 0.235);
   return {
     topY,
     clipBottomY: topY + 8,
     surfaceSafeBottomY: Math.round(topY + dh * 0.125),
     frontLipTopY: Math.round(topY + dh * 0.17),
-    frontPanelTopY: Math.round(topY + dh * 0.235),
+    frontPanelTopY,
+    frontPanelCardTopY: frontPanelTopY + 34,
     wallSafeBottomY: Math.round(topY - 14),
   };
 }

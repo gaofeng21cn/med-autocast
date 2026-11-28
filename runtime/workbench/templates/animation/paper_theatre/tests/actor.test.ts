@@ -470,7 +470,8 @@ test("drawForegroundDesk aligns visible_bounds top edge to topY, returns clipBot
   assert.equal(res.surfaceSafeBottomY, 537);
   assert.equal(res.frontLipTopY, 547);
   assert.equal(res.frontPanelTopY, 562);
-  assert.ok(res.wallSafeBottomY < res.topY && res.topY < res.surfaceSafeBottomY && res.surfaceSafeBottomY < res.frontLipTopY && res.frontLipTopY < res.frontPanelTopY);
+  assert.equal(res.frontPanelCardTopY, 596);
+  assert.ok(res.wallSafeBottomY < res.topY && res.topY < res.surfaceSafeBottomY && res.surfaceSafeBottomY < res.frontLipTopY && res.frontLipTopY < res.frontPanelTopY && res.frontPanelTopY < res.frontPanelCardTopY);
   assert.equal(mock.drawCalls.length, 1);
   // drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh)
   assert.deepEqual(mock.drawCalls[0].args, [0, 512, 1536, 512, -48, 508, 1376, 228]);
@@ -481,6 +482,7 @@ test("drawForegroundDesk aligns visible_bounds top edge to topY, returns clipBot
   assert.equal(highDesk.surfaceSafeBottomY, 454);
   assert.equal(highDesk.frontLipTopY, 469);
   assert.equal(highDesk.frontPanelTopY, 490);
+  assert.equal(highDesk.frontPanelCardTopY, 524);
   assert.equal(highDesk.wallSafeBottomY, 400);
 });
 

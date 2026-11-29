@@ -733,3 +733,28 @@ class ProjectTests(unittest.TestCase):
         self.assertTrue(rows["还"]["tts_control_present"])
         self.assertFalse(rows["重影"]["tts_control_present"])
         self.assertEqual(len(audit["confirmed_errors"]), 2)
+
+    def test_resolve_project_output_anchors_relative_shorthands_to_project(self):
+        proj = self.root / "productions/s/e/v1"
+        proj.mkdir(parents=True)
+        self.assertEqual(
+            pp.resolve_project_output(proj, Path("qa/preview-final"), self.root),
+            (proj / "qa/preview-final").resolve(),
+        )
+        self.assertEqual(
+            pp.resolve_project_output(proj, Path("out/review.mp4"), self.root),
+            (proj / "out/review.mp4").resolve(),
+        )
+        self.assertEqual(
+            pp.resolve_project_output(proj, Path("productions/s/e/v1/qa/preview-final"), self.root),
+            (proj / "qa/preview-final").resolve(),
+        )
+        self.assertEqual(
+            pp.resolve_project_output(proj, Path("work/batch/preview"), self.root),
+            (self.root / "work/batch/preview").resolve(),
+        )
+        abs_out = self.root / "external/preview"
+        self.assertEqual(
+            pp.resolve_project_output(proj, abs_out, self.root),
+            abs_out.resolve(),
+        )

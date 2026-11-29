@@ -43,6 +43,23 @@ def save(p, v):
     p.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
 
 
+def resolve_project_output(project_dir: Path, raw_output: Path, workspace: Path | None = None) -> Path:
+    """Resolve --output safely for project-scoped commands (preview/render/prune).
+
+    Absolute paths and workspace-rooted paths (productions/, work/, publish/, deliveries/, tmp/)
+    keep workspace/cwd resolution; project-relative shorthands such as `qa/preview-final` or
+    `out/review.mp4` anchor inside `project_dir` so concurrent multi-channel runs never collide
+    at the workspace root.
+    """
+    if raw_output.is_absolute():
+        return raw_output.resolve()
+    first = raw_output.parts[0] if raw_output.parts else ""
+    if first in ("productions", "work", "publish", "deliveries", "tmp"):
+        base = workspace.resolve() if workspace else Path.cwd()
+        return (base / raw_output).resolve()
+    return (project_dir / raw_output).resolve()
+
+
 def story_source_for(workspace: Path, series_id: str, episode_id: str, *, workbench_data=None) -> dict:
     """Locate this episode in its series story source; content still needs review."""
     data = workbench_data if workbench_data is not None else yaml.safe_load((workspace / "workbench.yaml").read_text()) or {}
@@ -846,7 +863,7 @@ def preview(a):
         end = a.end
     if not 0 <= start < end <= score["duration"]:
         raise ValueError("审片窗口超出单集")
-    out = a.output.resolve() if a.output else p / "qa" / ("preview-" + stamp())
+    out = resolve_project_output(p, a.output, a.workspace) if a.output else p / "qa" / ("preview-" + stamp())
     entry = c["entry"] + ("?clean=1" if a.clean else "")
     command = [
         sys.executable,
@@ -1235,7 +1252,7 @@ def render(a):
         ]
     ):
         raise ValueError("声音或时间轴已变，请先 mix")
-    out = a.output.resolve() if a.output else p / "out" / ("review-" + stamp() + ".mp4")
+    out = resolve_project_output(p, a.output, a.workspace) if a.output else p / "out" / ("review-" + stamp() + ".mp4")
     run(
         [
             sys.executable,
@@ -1614,7 +1631,7 @@ def prune(a):
     }
     plan_data = retention.plan(a.workspace, policy, project_filter=[p])
     output_path = (
-        a.output.resolve()
+        resolve_project_output(p, a.output, a.workspace)
         if getattr(a, "output", None)
         else p / "qa" / ("lifecycle-apply.json" if getattr(a, "apply", False) else "lifecycle-plan.json")
     )

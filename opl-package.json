@@ -69,7 +69,7 @@
         "transport": "stdio",
         "command": "node",
         "args": [
-          "./plugins/med-autocast/media-review/server.bundle.mjs"
+          "./media-review/server.bundle.mjs"
         ]
       }
     ],

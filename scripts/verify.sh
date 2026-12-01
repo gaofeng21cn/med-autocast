@@ -34,12 +34,17 @@ if [[ -n "${sdk_root}" && -d "${sdk_root}/src/opl_client" ]]; then
   export PYTHONPATH="${sdk_root}/src${PYTHONPATH:+:${PYTHONPATH}}"
 fi
 
-if command -v node >/dev/null 2>&1; then
-  node "${repo_dir}/scripts/project-carrier.mjs" >/dev/null
+py_bin="${PYTHON_BIN:-}"
+if [[ -z "${py_bin}" ]]; then
+  if [[ -x "${repo_dir}/.venv/bin/python3" ]]; then
+    py_bin="${repo_dir}/.venv/bin/python3"
+  else
+    py_bin="python3"
+  fi
 fi
 
-python3 -m unittest discover -s "${repo_dir}/tests" -v
-python3 "${repo_dir}/scripts/verify_contracts.py"
+"${py_bin}" -m unittest discover -s "${repo_dir}/tests" -v
+"${py_bin}" "${repo_dir}/scripts/verify_contracts.py"
 if [[ "${1:-fast}" == "full" ]]; then
   [[ -n "${opl_bin}" && -x "${opl_bin}" ]] || {
     echo "OPL CLI is unavailable; set OPL_BIN or OPL_FRAMEWORK_ROOT." >&2

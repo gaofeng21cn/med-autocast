@@ -107,9 +107,6 @@ class MiniAppTests(unittest.TestCase):
             read_workspace(self.root, {key: value[key] for key in ('series_id', 'episode_id', 'request_id')}, 'status')
 
     def test_installed_adapter_calls_the_same_owner(self):
-        projected_entry = ROOT / 'plugins/med-autocast/skills/med-autocast/runtime/native_helpers/app_contribution.py'
-        if not projected_entry.is_file():
-            subprocess.run(['node', str(ROOT / 'scripts/project-carrier.mjs')], check=True, capture_output=True)
         package = json.loads((ROOT / 'opl-package.json').read_text())
         handler_argv = package['provides']['contribution_handler']['argv']
         cmd = [sys.executable if handler_argv[0] == 'python3' else handler_argv[0], *handler_argv[1:]]
@@ -124,15 +121,15 @@ class MiniAppTests(unittest.TestCase):
         written = subprocess.run(cmd, cwd=ROOT, env={**os.environ, 'OPL_PROFILE_WORKSPACE': str(self.root)},
                                  input=exec_req, text=True, capture_output=True, check=True)
         receipt = json.loads(written.stdout)['result']
-        carrier = self.root / 'isolated-carrier'
-        shutil.copytree(ROOT / 'plugins/med-autocast', carrier)
-        carrier_handler = carrier / 'skills/med-autocast/runtime/native_helpers/app_contribution.py'
+        isolated = self.root / 'isolated-v2-package'
+        shutil.copytree(ROOT / 'runtime', isolated / 'runtime')
+        isolated_handler = isolated / 'runtime/native_helpers/app_contribution.py'
         readback_req = json.dumps({
             'operation': 'read',
             'ref': receipt['readback']['data_ref'],
             'input': receipt['readback']['input'],
         })
-        reopened = subprocess.run([sys.executable, str(carrier_handler)], cwd=carrier,
+        reopened = subprocess.run([sys.executable, str(isolated_handler)], cwd=isolated,
                                   env={**os.environ, 'OPL_PROFILE_WORKSPACE': str(self.root)},
                                   input=readback_req, text=True, capture_output=True, check=True)
         note = json.loads(reopened.stdout)['data']['items'][0]['requested_note']

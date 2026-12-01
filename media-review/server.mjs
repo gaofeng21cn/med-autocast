@@ -11,9 +11,9 @@ import { createHash } from 'node:crypto';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(root, '..');
-const adapter = resolve(packageRoot, 'skills/med-autocast/runtime/native_helpers/app_contribution.py');
-const repoAdapter = resolve(packageRoot, '..', '..', 'runtime/native_helpers/app_contribution.py');
-const resolveAdapter = () => (existsSync(adapter) ? adapter : repoAdapter);
+const adapter = resolve(packageRoot, 'runtime/native_helpers/app_contribution.py');
+const legacyAdapter = resolve(packageRoot, 'skills/med-autocast/runtime/native_helpers/app_contribution.py');
+const resolveAdapter = () => (existsSync(adapter) ? adapter : legacyAdapter);
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
 const resourceUri = 'ui://med-autocast/media-review.html';
 const inputSchema = z.object({

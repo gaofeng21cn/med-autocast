@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a paper-theatre Score for motion-direction and directing debts.
+"""Locate motion review points from Score declarations and timing.
 
 This is a locating report, not a semantic approval gate.  It reads the current
 Score, identifies repeated shot recipes, missing action-arc evidence, long
@@ -13,31 +13,21 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from _opl_file_hash import sha256_file
 from typing import Any
 
 
 SCHEMA = "medical_motion_audit/v1"
-PHASES = {
-    "prepare": re.compile(r"prepare|ready|enter|arrive|open|cover|start|begin|取出|进入|打开|准备|到达", re.I),
-    "action": re.compile(r"action|move|slide|spread|reveal|contact|file|stow|leave|align|clip|stimulus|gather|more|less|揭示|移动|侧移|展开|接触|插入|收纳|离开|对齐|固定|检查|进入", re.I),
-    "reaction": re.compile(r"reaction|react|response|review|compare|change|result|exam|review|uncovered|revealed|反应|比较|变化|结果|复核|呈现", re.I),
-    "settle": re.compile(r"settle|done|hold|rest|finish|read|stable|落定|停留|保持|完成|静止|读", re.I),
-}
-DIRECTION_TOKENS = re.compile(
-    r"left|right|up|down|横移|侧移|上移|下移|推近|推进|拉远|旋转|翻|展开|折叠|进入|退出|交接|接棒|揭示|放大|缩小",
-    re.I,
-)
+PHASES = ("prepare", "action", "reaction", "settle")
 REQUIRED_RECIPE_FIELDS = ("audience_read", "visual_anchor", "primary_motion", "motion_arc")
 
 
 def canonical(value: Any) -> str:
     if isinstance(value, dict):
         value = {str(k): value[k] for k in sorted(value)}
-    return re.sub(r"\s+", " ", json.dumps(value, ensure_ascii=False, sort_keys=True)).strip()
+    return " ".join(json.dumps(value, ensure_ascii=False, sort_keys=True).split())
 
 
 def sha256(path: Path) -> str | None:
@@ -54,12 +44,6 @@ def load_score(project: Path, explicit: Path | None) -> tuple[dict, Path]:
     if not isinstance(payload, dict):
         raise ValueError("score.json 必须是对象")
     return payload, score_path
-
-
-def recipe_text(recipe: Any) -> str:
-    if isinstance(recipe, dict):
-        return " ".join(str(recipe.get(key, "")) for key in REQUIRED_RECIPE_FIELDS)
-    return str(recipe or "")
 
 
 def event_points(shot: dict) -> list[tuple[str, float, str]]:
@@ -81,33 +65,12 @@ def event_points(shot: dict) -> list[tuple[str, float, str]]:
     return sorted(points, key=lambda item: item[1])
 
 
-def infer_phases(points: list[tuple[str, float, str]], recipe: Any) -> dict[str, list[str]]:
-    text = recipe_text(recipe)
+def explicit_phase_evidence(shot: dict, points: list[tuple[str, float, str]]) -> dict[str, list[str]]:
+    """Read phase declarations attached to events or director metadata."""
     phases: dict[str, list[str]] = {phase: [] for phase in PHASES}
-    for name, _time, explicit in points:
-        value = f"{name} {explicit}"
-        matched = [phase for phase, pattern in PHASES.items() if pattern.search(value)]
-        if not matched:
-            # A named action still gives evidence that the shot is not empty;
-            # its exact semantic phase remains a director decision.
-            continue
-        for phase in matched:
+    for name, _time, phase in points:
+        if phase in phases:
             phases[phase].append(name)
-    for phase, pattern in PHASES.items():
-        if pattern.search(text):
-            phases[phase].append("recipe_text")
-    return phases
-
-
-def explicit_phase_evidence(shot: dict, recipe: Any) -> dict[str, list[str]]:
-    """Read director evidence separately from runtime event names.
-
-    Older scores often named only a physical contact point (for example
-    ``page_contact`` and ``read_hold``), while the source animation already
-    contained the complete prepare/action/read/settle arc.  This layer records
-    that interpretation without pretending metadata is a new rendered frame.
-    """
-    phases: dict[str, list[str]] = {phase: [] for phase in PHASES}
     mapping = shot.get("event_phases")
     if isinstance(mapping, dict):
         for name, values in mapping.items():
@@ -120,11 +83,6 @@ def explicit_phase_evidence(shot: dict, recipe: Any) -> dict[str, list[str]]:
         for phase in PHASES:
             if evidence.get(phase):
                 phases[phase].append("director_evidence")
-    arc = shot.get("motion_arc")
-    if isinstance(arc, str):
-        for phase, pattern in PHASES.items():
-            if pattern.search(arc):
-                phases[phase].append("motion_arc")
     return phases
 
 
@@ -148,9 +106,9 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
     debts: list[dict] = []
     signatures: defaultdict[str, list[str]] = defaultdict(list)
     event_signatures: defaultdict[str, list[str]] = defaultdict(list)
-    directions: Counter[str] = Counter()
     per_shot: list[dict] = []
 
+    legacy_generated = (score.get("motion_review") or {}).get("schema") == "motion_director_evidence/v1"
     previous_end = 0.0
     for index, shot in enumerate(shots):
         shot_id = str(shot.get("id", f"shot-{index + 1}"))
@@ -170,15 +128,8 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
         event_key = canonical([name for name, _time, _phase in points]) if points else ""
         if event_key:
             event_signatures[event_key].append(shot_id)
-        text = recipe_text(recipe)
-        for token in DIRECTION_TOKENS.findall(text):
-            directions[token.lower()] += 1
-        phases = infer_phases(points, recipe)
-        legacy_generated = (score.get("motion_review") or {}).get("schema") == "motion_director_evidence/v1"
-        explicit = {phase: [] for phase in PHASES} if legacy_generated else explicit_phase_evidence(shot, recipe)
-        for phase in phases:
-            phases[phase].extend(explicit[phase])
-        missing_phases = [phase for phase in ("prepare", "action", "reaction", "settle") if not phases[phase]]
+        phases = {phase: [] for phase in PHASES} if legacy_generated else explicit_phase_evidence(shot, points)
+        missing_phases = [phase for phase in PHASES if not phases[phase]]
         if isinstance(recipe, dict):
             for field in REQUIRED_RECIPE_FIELDS:
                 value = recipe.get(field, "")
@@ -186,9 +137,9 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
                     value = shot.get("motion_arc", "")
                 if not str(value).strip():
                     debts.append(debt("shot_recipe_missing_field", f"缺少导演交接字段 {field}", shot=shot_id))
-        elif not text:
+        elif not str(recipe or "").strip():
             debts.append(debt("shot_recipe_missing", "镜头没有自然语言导演交接，无法判断观看任务与动作责任", shot=shot_id))
-        if missing_phases:
+        if any(phases.values()) and missing_phases:
             debts.append(debt(
                 "motion_phase_evidence_incomplete",
                 "动作弧缺少 " + ", ".join(missing_phases) + " 的事件或导演说明",
@@ -253,7 +204,7 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
             "max_event_gap": round(max_gap, 3),
             "phase_coverage": {phase: bool(values) for phase, values in phases.items()},
             "missing_phases": missing_phases,
-            "phase_evidence_source": "director_metadata" if any(explicit.values()) else "score_event_names",
+            "phase_evidence_source": "explicit_declarations" if any(phases.values()) else None,
             "evidence_scope": "score_declarations_only_no_frame_observation",
             "legacy_auto_enriched": legacy_generated,
             "hold_review": {
@@ -283,18 +234,7 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
             "Score 没有登记 signature_shot/representative_shot；本集缺少可先验收的代表镜头入口",
             owner="story-directing",
         ))
-    for shot in shots:
-        explicit_dirs = shot.get("motion_directions")
-        if isinstance(explicit_dirs, list):
-            for token in explicit_dirs:
-                directions[str(token).lower()] += 1
-    if len(shots) >= 3 and len(directions) <= 1:
-        debts.append(debt(
-            "motion_direction_low_diversity",
-            "全片导演文字只出现一种或更少的空间动作方向；请确认不是整片同向进入/慢推",
-            owner="story-directing",
-            direction_counts=dict(directions),
-        ))
+
     def has_carrier(shot: dict) -> bool:
         if isinstance(shot.get("carrier"), str) and shot.get("carrier", "").strip():
             return True
@@ -327,7 +267,7 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
         "motion_phase_evidence_incomplete", "long_motion_dead_zone",
         "shot_has_no_named_events", "repeated_shot_recipe",
         "repeated_event_signature", "representative_shot_unregistered",
-        "motion_direction_low_diversity", "carrier_continuity_unreported",
+        "carrier_continuity_unreported",
         "transition_intent_unreported",
         "event_too_close_to_shot_end", "opening_empty_wait",
         "uniform_shot_cadence",
@@ -346,7 +286,6 @@ def audit(project: Path, score_path: Path | None = None) -> dict:
         "event_count": sum(row["event_count"] for row in per_shot),
         "unique_recipe_count": len(signatures),
         "recipe_repetition_ratio": round(repeated_count / len(shots), 4) if shots else 0,
-        "direction_counts": dict(directions),
         "representative_shot": representative,
         "shots": per_shot,
         "quality_debt": debts,

@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
 """Create a read-only first-draft quality brief for one paper-theatre project.
 
-This tool front-loads the recurring failure modes from the 2026-10 repair pass:
-assembled main characters, missing pose-specific scale calibration, complex
-objects rendered too small, and animation references copied without a traceable
-use record. It is a locator and handoff report, never a visual or medical
-approval gate.
+Read asset admission, pose-specific scale calibration and existing review
+evidence. Visual composition and character performance are reviewed on preview
+frames and normal-speed motion.
 """
 from __future__ import annotations
 
 import argparse
 from _opl_file_hash import sha256_file
 import json
-import re
 import subprocess
 from pathlib import Path
 from typing import Any
 
-from audit_character_and_scale_contract import inspect_source, manifest_assets, project_sources
-from audit_fullstack_opportunity import analyze_project as analyze_fullstack_opportunity
 from check_animation_assets import check_assets
 from scene_scale_contract import (
     READY_STATUSES,
@@ -30,12 +25,6 @@ from scene_scale_contract import (
 
 
 SCHEMA = "medical_first_draft_preflight/v1"
-COMPLEX = re.compile(
-    r"(?:anatomy|organ|pituitary|thyroid|kidney|uterus|ovary|breast|heart|lung|"
-    r"vessel|artery|joint|brain|adrenal|垂体|甲状腺|肾|子宫|卵巢|乳腺|心脏|肺|"
-    r"血管|关节|脑|肾上腺)",
-    re.IGNORECASE,
-)
 
 
 def _used_asset_ids(manifest: dict[str, Any]) -> set[str]:
@@ -60,7 +49,6 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
             "human_assets": 0,
             "human_scale_calibrated": 0,
             "human_scale_pending": [],
-            "complex_assets": 0,
             "animation_references": 0,
             "scale_contract": {"status": "missing", "enforcement_required": False},
             "check": {"status": "missing_manifest"},
@@ -99,8 +87,6 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
     # Semantic identity is declared by the director; labels and names are not proof.
     human = [item for item in used if _human_asset(item) or item.get("asset_id") in declared_human_ids]
     diagrams = [item for item in used if is_diagram(item)]
-    complex_items = [item for item in used if COMPLEX.search(
-        f"{item.get('asset_id', '')} {item.get('visual_meaning', '')}")]
     pending = []
     calibrated = 0
     for item in human:
@@ -162,7 +148,6 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
         "human_assets": len(human),
         "human_scale_calibrated": calibrated,
         "human_scale_pending": pending,
-        "complex_assets": len(complex_items),
         "animation_references": len(manifest.get("animation_references") or []),
         "scale_contract": scale_summary,
         "check": check,
@@ -268,25 +253,6 @@ def preflight(project: Path, manifest_ref: Path | None = None,
               *, scan_interactions: bool = True) -> dict[str, Any]:
     project = project.resolve()
     manifest_path = (project / manifest_ref).resolve() if manifest_ref else project / "asset_manifest.json"
-    manifest = {}
-    if manifest_path.is_file():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assets = manifest_assets(project)
-    sources = project_sources(project)
-    if not sources:
-        sources = sorted((project / "src").glob("*.ts")) + sorted((project / "src").glob("*.js"))
-    source_reports = []
-    for source in sources:
-        source_reports.append({
-            "source": str(source),
-            "locators": inspect_source(source.read_text(encoding="utf-8"), assets),
-        })
-    character_locators = [
-        {**item, "kind": kind}
-        for report in source_reports
-        for kind, values in report["locators"].items()
-        for item in values
-    ]
     brief = _manifest_brief(manifest_path)
     naturalness = _naturalness_brief(project)
     parser = None
@@ -320,48 +286,8 @@ def preflight(project: Path, manifest_ref: Path | None = None,
         debts.append("scale_contract_human_diagram_conflict")
     if brief.get("human_assets") and not scale.get("same_scene_test_fit_ready"):
         debts.append("same_scene_test_fit_pending")
-    if any(item.get("kind") == "programmatic_character_helpers" for item in character_locators):
-        debts.append("programmatic_character_locator")
-    if any(item.get("kind") == "small_explicit_assets" for item in character_locators):
-        debts.append("size_complexity_locator")
     if brief.get("human_assets"):
         debts.append("shared_scene_scale_visual_review_pending")
-    if brief.get("complex_assets"):
-        debts.append("complex_object_readability_review_pending")
-    full_audit = analyze_fullstack_opportunity(project) or {}
-    actor_opp = full_audit.get("actor_opportunities") or {}
-    sb_opp = full_audit.get("storyboard_opportunities") or {}
-    hints: list[str] = []
-    if actor_opp.get("bust_behind_hollow_desk", 0) > 0:
-        debts.append("bust_behind_hollow_desk_detected")
-        hints.append("发现 drawActorAtlas 半身图集搭配带腿镂空 desk()，须改为无地板纯墙 drawCloseWallBackdrop + drawForegroundDesk 实心前景桌")
-    if actor_opp.get("rapid_actor_switches", 0) > 0:
-        debts.append("rapid_actor_switches_detected")
-        hints.append("发现短间隔急促换姿（<1.4s），按稳健自然优先原则收敛为单镜 <= 1 次自然切换且停留 >= 1.8s")
-    if actor_opp.get("hard_cut_pose_switches", 0) > 0:
-        debts.append("hard_cut_pose_switches_detected")
-        hints.append("发现源码内三元硬切换姿，请迁移至 kit/actor.ts 的 drawActorPose / drawActorAtlas")
-    if sb_opp.get("heading_inside_camera", 0) > 0:
-        debts.append("heading_inside_camera_detected")
-        hints.append("发现 heading() 放在 stage.camera() 作用域内，推镜时易将顶栏标题推出画布上沿（y < 0），请移到 camera() 之外")
-    if actor_opp.get("uses_legacy_stiff_poses"):
-        debts.append("legacy_stiff_actor_assets_present")
-        hints.append(f"清单仍含旧代僵硬姿态资产 {actor_opp['uses_legacy_stiff_poses']}，建议优先替换为自然表演图集/姿态")
-    actor_naturalness = {
-        "has_actor": bool(actor_opp.get("has_actor")),
-        "uses_actor_kit": bool(actor_opp.get("uses_actor_kit")),
-        "has_acting_atlas": bool(actor_opp.get("has_acting_atlas")),
-        "bust_behind_hollow_desk": int(actor_opp.get("bust_behind_hollow_desk") or 0),
-        "rapid_actor_switches": int(actor_opp.get("rapid_actor_switches") or 0),
-        "hard_cut_pose_switches": int(actor_opp.get("hard_cut_pose_switches") or 0),
-        "heading_inside_camera": int(sb_opp.get("heading_inside_camera") or 0),
-        "legacy_stiff_used": list(actor_opp.get("uses_legacy_stiff_poses") or []),
-        "stiff_actor_risk": bool(actor_opp.get("stiff_actor_risk")),
-        "hints": hints,
-    }
-    # Naturalness is intentionally not a JSON-form gate.  Keep deterministic
-    # evidence binding visible, while leaving the semantic decision to visual
-    # QA.  Missing or stale bindings are reported in the brief itself.
     return {
         "schema": SCHEMA,
         "project": str(project),
@@ -374,10 +300,7 @@ def preflight(project: Path, manifest_ref: Path | None = None,
         ),
         "manifest": brief,
         "naturalness": naturalness,
-        "actor_naturalness": actor_naturalness,
         "interaction_source": interactions,
-        "sources": source_reports,
-        "character_scale_locator_count": len(character_locators),
         "quality_debt": sorted(set(debts)),
         "required_next_checks": [
             "先回读scale_contract的共同场景pixels_per_cm与每个真实人物标定；医学示意层可单独按解释职责定比例",

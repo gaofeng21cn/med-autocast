@@ -168,7 +168,7 @@ S08/S09切点或解释落点可使用联合时间轴检查图，同屏核对画�
 7. 正式final合同使用 `qa_series_videos.py --series <series_id> --episode <episode_id>`，回读同一文件的完整解码、媒体规格、字幕一致性、抽样黑帧及接口现有校验字段。该入口先检查动画门，失败时正式技术QA不运行。当前审看包按第7.1节选择匹配其母版和Schema的已验证入口，独立完成实际技术检查并保留未通过状态；不为日常剪辑新增哈希，也不冒充正式动画门通过。
 8. 医学终审同时审旁白、字幕和关键画面；只审文字不足以发现画面新增的错误暗示。
 
-现有 v4 manifest 的 `approved`、逐镜 `approved_audio_visual_alignment` 和 `release_eligible: true` 是动画门读取的记录，不是完整听感或公开发布许可。前三篇本轮采用“已审动作复用 + 逐秒画面对照原旁白/SRT”，并单列 `review_method`、`final_listening_review` 和 `medical_review`。该限制必须随交付说明保留；新任务不能照抄通过状态，审核未做就保留 pending。机器只核验记录和媒体，语义结论由实际审核负责。
+动画门核对 v4 manifest 的媒体来源、后端与最终交付标记 `release_eligible: true`。人工审看字段可写实际结论，缺失或标记为 `pending` 时会在报告中提示。前三篇本轮采用“已审动作复用 + 逐秒画面对照原旁白/SRT”，并单列 `review_method`、`final_listening_review` 和 `medical_review`。该限制必须随交付说明保留；新任务不能照抄通过状态，审核未做就保留 pending。机器只核验记录和媒体，语义结论由实际审核负责。
 
 `ffmpeg -f null` 成功只证明文件能解码，不证明没有内容黑屏；必须保留抽帧亮度检查和联系表。
 

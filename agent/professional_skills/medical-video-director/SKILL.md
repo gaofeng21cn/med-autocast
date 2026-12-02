@@ -124,6 +124,6 @@ JavaScript 动画先交付视觉处理稿、两张风格帧、分镜和粗动态
 
 ## 四层诊断与分镜表演职责边界
 
-- **先诊后切**：返修或重制前运行 `scripts/audit_fullstack_opportunity.py --project <单集工程> --pretty` 与 `scripts/first_draft_preflight.py --project <单集工程> --pretty`；均等节拍或 `>= 13.0s` 复合长镜沿 `cues` 停顿边界重切并配合 `mix --reuse-from-project` 保原音轨零漂移。
+- **先诊后切**。返修前用 `scripts/first_draft_preflight.py --project <单集工程> --pretty` 核对素材和标定，再看当前预览和 Score 的 `cues`。需要拆长镜时，选与口播停顿和语义转折一致的切点，配合 `mix --reuse-from-project` 保持音轨零漂移。
 - **自然下限与分镜节奏**：自然动作是下限、生动创意是上限；短镜（3–5s）最多 1 次自然转折（单姿停留 `>= 1.8s`），长镜（6–10s）最多 2–3 态；半身像配纯墙与贴底前景桌，不置于镂空桌后；急症开场 `0.4–1.8s` 内给清视觉警示与行动入口；缺标定配角标为 `scale_contract.enforcement: "advisory"`。
 - **逐镜蓝图与患者安全语义**：批产导演稿先定 30–50 行可执行逐镜蓝图（景别、纸艺隐喻、平视透视背景、反例卡二分：`×` 配错误做法本身、`!` 配否定劝诫句、字幕禁拆否定词）；徽章避让（`x >= 146`）、前景挡板分层、道具透视与 `folder` 入袋边界见[初稿动态表现与跨镜状态规范](../../../runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md#十一人物自然表演引擎稳健自然默认策略与初稿实战防线)。

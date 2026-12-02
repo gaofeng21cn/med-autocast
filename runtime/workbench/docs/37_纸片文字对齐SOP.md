@@ -58,7 +58,7 @@ textBox(s,{x:800,y:540,w:280,h:44},'从第一口开始计时',{
 
 `window.__layout.textRegions` 保存明确区域、真实字形、字号、行数和 `fits`；`text_region_overflow` 是该区域确实放不下的诊断。旧文字没有绑定区域时，`unbound_text_subject_partial_overlap` 仅表示屏幕包围盒部分相交，不能猜所属纸件，也不能因为某个大背景包含了字就判通过。文字与文字相交、出画和压字幕仍需结合时刻判断。
 
-全季定位用 `scripts/audit_text_layout.py --workspace . --previews <预览根目录> --output <工作记录目录>`；仅消费登记的当前单集，支持 `--override series/episode=/path/to/preview.json`。输出裁图、逐集索引和待归类疑点。疑点不自动改源码，不用数量、归零或字段完整性阻断可消费进度。旧 `audit_label_alignment.py` 只作源码导航，`fix_label_alignment.py` 不再批量改写。
+全季定位用 `scripts/audit_text_layout.py --workspace . --previews <预览根目录> --output <工作记录目录>`；仅消费登记的当前单集，支持 `--override series/episode=/path/to/preview.json`。输出裁图、逐集索引和待归类疑点。疑点不自动改源码，不用数量、归零或字段完整性阻断可消费进度。
 
 代码契约先用 `scripts/audit_label_contract.py --workspace . --output <工作记录目录>/label-contract.json`，它回答“哪些文字仍绕过显式区域”，不回答“这些文字是否一定错误”。两份报告都必须绑定同一次正式 preview；文字属于哪张纸、是否应被后进入的物件遮挡，仍由逐镜原尺寸审片决定。
 

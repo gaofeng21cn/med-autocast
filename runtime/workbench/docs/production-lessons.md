@@ -44,7 +44,7 @@
 
 ## 2026-10-18 · 质量债重分类
 
-质量债处理要区分定位项和已确认故障：素材覆盖先区分 manifest 的声明、源码可达的实际栅格引用与纯程序绘制；未完成运行时帧追踪时，不把挂载候选称作实际使用。`audit_motion.py` 的阶段缺口、长停留、重复事件、方向和承接输出为 `review_locators`。`scripts/reclassify_quality_debt.py` 默认把所有定位保持 `unresolved`；只有逐项审查记录绑定当前集、当前 Score SHA、源码/素材 SHA 和可回读证据后，才可归为 `reviewed_not_defect` 或 `confirmed_defect`。素材报告把原件来源可回读、当前镜头复核和医学复核分开；这些是证据分层，不是成片通过。`check_animation_assets.py` 还会检查 review JSON 内嵌的 contact-sheet/帧路径，失效路径降级为证据待补，不得继承旧的 passed。只有真实帧、源码、语义或医学审查确认后才回到导演/实现修复，不能用改状态字段或批量计数清零。
+质量债处理要区分定位项和已确认故障：素材覆盖先区分 manifest 的声明、源码可达的实际栅格引用与纯程序绘制；未完成运行时帧追踪时，不把挂载候选称作实际使用。`audit_motion.py` 的显式动作阶段的缺口、事件间隔、重复事件和承接声明输出为 `review_locators`。`scripts/reclassify_quality_debt.py` 默认把所有定位保持 `unresolved`；只有逐项审查记录绑定当前集、当前 Score SHA、源码/素材 SHA 和可回读证据后，才可归为 `reviewed_not_defect` 或 `confirmed_defect`。素材报告把原件来源可回读、当前镜头复核和医学复核分开；这些是证据分层，不是成片通过。`check_animation_assets.py` 还会检查 review JSON 内嵌的 contact-sheet/帧路径，失效路径降级为证据待补，不得继承旧的 passed。只有真实帧、源码、语义或医学审查确认后才回到导演/实现修复，不能用改状态字段或批量计数清零。
 
 旧报告中把 696 项自动分成 663/33 的结论已作废，原因是它把源码调用启发式误当成了人工审片；当前权威队列以 `paper_theatre_quality_debt_reclassification/v2` 为准。89 集源码追踪显示：251 条栅格素材可达引用、42 个 distinct asset ID，46 集完全由程序纸件绘制；其余 manifest 挂载项只是候选预加载，不能算画面错误。详见 `work/review/paper-collage-20261018/actual-asset-usage.json`。
 

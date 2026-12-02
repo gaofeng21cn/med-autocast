@@ -19,7 +19,7 @@ metadata:
 
 系列任务先从当前登记和真实指针列出精确单集集合，排期可以批量，审片与返修逐集独立。每集记录对象/关系/结果的反向读图、实际动态窗口、段首与接缝、最终 mix/MP4 及修后复核范围；没有问题的集也留下实际覆盖依据。代表集、批处理成功、评分或哈希不豁免其余单集。技术制作、基本表意、声音完整、动态、医学与上传分别记录。Progress First 允许候选、诊断与独立工作继续，但已知表意或声音缺陷不得记 passed/ready 或混入用户最新版。详见[逐集表意与段首完整性验收](../../../runtime/workbench/docs/39_逐集表意与段首完整性验收.md)。
 
-系列与单集进入导演前先按[人物素材与画面尺度契约](../../../runtime/workbench/docs/44_人物素材与画面尺度契约.md)核对角色覆盖：患者、家属、医生的身份和动作，儿童、老人、孕妇的年龄/身体状态，以及站、坐、行走、卧、伸手和接取姿态。缺人物先准备完整素材包；故事、分镜和镜头数量可以按完整素材后的最佳表达重写，不为旧代码保留劣质人物关系。当前角色与尺度专项可用 `scripts/audit_character_and_scale_contract.py` 生成逐集导航，命中只是待审定位。
+系列与单集进入导演前先按[人物素材与画面尺度契约](../../../runtime/workbench/docs/44_人物素材与画面尺度契约.md)核对角色覆盖：患者、家属、医生的身份和动作，儿童、老人、孕妇的年龄/身体状态，以及站、坐、行走、卧、伸手和接取姿态。缺人物先准备完整素材包；故事、分镜和镜头数量可以按完整素材后的最佳表达重写，不为旧代码保留劣质人物关系。用 `scripts/first_draft_preflight.py` 核对各集素材与标定记录，再从预览核对人物比例。
 
 整季排期使用 `scripts/build_episode_review_queue.py --workspace <工作台>` 从当前登记生成逐集证据队列；随后分批运行音频边界/波形 lineage 工具，并逐集完成语义审片与修后回看。队列只负责定位与分派，不打质量分、不签发通过，也不让单集缺项阻断其他集。
 
@@ -126,5 +126,5 @@ H3按[调研策略](../../../runtime/workbench/docs/12_H3调研与制作策略.m
 ## 稳健自然批次验收、修订同步与精确分层台账
 
 - 新制作或返修批次统一采用 `paper_project.py revise --from-project <old> --refresh-kit` 同步模板 `src/kit/*.ts`；纯视觉或分镜说明更新时 `mix --reuse-from-project <old>` 自动唤醒脱水源工程并保 `audio_sha256` 零漂移；交付后及时执行 `project_lifecycle.py verify-rollback`、`paper_project.py seal --apply` 与 `project_lifecycle.py pin-delivery`。
-- 批次验收同步确认 `audit_fullstack_opportunity.py` 与 `first_draft_preflight.py` 定位项（`stiff_actor_risk == False`、`bust_behind_hollow_desk == 0`、`rapid_actor_switches == 0`、`hard_cut_pose_switches == 0`、`heading_inside_camera == 0`），按真实版本档位分账，不把未升级早版混算进已达标集数。
+- 批次验收回看各集当前预览，检查换姿、人物承托和推镜时的标题裁切，按实际审过的版本统计。
 - 整季批产按「确定性脚手架与封存 → 轻量导演蓝图 → 系列互斥编码（单工程 `workbench.yaml` 单写者、`--output` 锚定单集目录）× 宿主机确定性并发渲染与机检 → 短生命周期视觉 QA（50 分制 `>= 40` 且单项 `>= 7`）」流水线收口，并在全员空闲后压回 `.flac` 复核存储清零；具体舞台与视觉规则参见[初稿动态表现与跨镜状态规范](../../../runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md#十一人物自然表演引擎稳健自然默认策略与初稿实战防线)。

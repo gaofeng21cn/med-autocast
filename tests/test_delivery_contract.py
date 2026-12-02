@@ -36,7 +36,33 @@ class DeliveryContractTests(unittest.TestCase):
             segment["backend_id"] = "js_animation_local"
             segment["motion_review"] = "pending"
             path.write_text(json.dumps(manifest))
-            self.assertIn("watchable_motion_not_approved:B01", animation_gate(episode, plan)["violations"])
+            gate = animation_gate(episode, plan)
+            self.assertEqual(gate["status"], "passed")
+            self.assertIn("review_pending:motion_review:B01", gate["warnings"])
+
+    @patch("delivery_contract.sampled_frame_hashes", return_value=["a", "b"])
+    def test_manual_review_notes_do_not_require_fixed_approval_words(self, _hashes):
+        with tempfile.TemporaryDirectory() as temporary:
+            episode, plan = self.make_episode(Path(temporary), ["generative_animation"])
+            plan["director_contract"] = {"brand_identity_policy": "reference", "episode_visual_delta": "required"}
+            path = episode / "visual_delivery_manifest.json"
+            manifest = json.loads(path.read_text())
+            manifest["brand_identity_match"] = "已回看参考人物与当前成片"
+            manifest.pop("visual_style_review")
+            manifest["segments"][0].pop("audio_visual_alignment_review")
+            path.write_text(json.dumps(manifest))
+
+            gate = animation_gate(episode, plan)
+            self.assertEqual(gate["status"], "passed")
+            self.assertCountEqual(gate["warnings"], [
+                "review_record_missing:visual_style_review",
+                "review_record_missing:episode_visual_delta",
+                "review_record_missing:audio_visual_alignment_review:B01",
+            ])
+
+            manifest["release_eligible"] = False
+            path.write_text(json.dumps(manifest))
+            self.assertIn("visual_manifest_not_release_eligible", animation_gate(episode, plan)["violations"])
 
     def make_episode(
         self,

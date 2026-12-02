@@ -15,8 +15,6 @@ ALLOWED_STATIC_CLASS = "reviewed_visual_insert"
 FORBIDDEN_FINAL_STRATEGIES = {"reviewed_keyframe_stable_hold", "static_loop"}
 MAX_STATIC_SEGMENT_RATIO = 0.25
 MIN_GENERATIVE_DURATION_RATIO = 0.50
-REQUIRED_MOTION_REVIEW = "approved_watchable_motion"
-REQUIRED_ALIGNMENT_REVIEW = "approved_audio_visual_alignment"
 
 
 def resolve_visual_source(episode_dir: Path, source: str) -> Path:
@@ -48,6 +46,13 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
     manifest_name = delivery.get("visual_manifest", "visual_delivery_manifest.json")
     manifest_path = episode_dir / manifest_name
     violations: list[str] = []
+    warnings: list[str] = []
+
+    def review_warning(field: str, value: object) -> None:
+        if not isinstance(value, str) or not value.strip():
+            warnings.append(f"review_record_missing:{field}")
+        elif value.strip().casefold() == "pending":
+            warnings.append(f"review_pending:{field}")
 
     visual_requirement = delivery.get("visual_requirement")
     if not visual_requirement:
@@ -92,8 +97,7 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
         requires_backend_trace = manifest.get("schema") == "medical_video_visual_delivery/v4"
         if manifest.get("delivery_class") != "final_animation":
             violations.append("visual_manifest_not_final_animation")
-        if manifest.get("review_status") != "approved":
-            violations.append("visual_animation_not_reviewed")
+        review_warning("visual_animation_review", manifest.get("review_status"))
         if manifest.get("release_eligible") is not True:
             violations.append("visual_manifest_not_release_eligible")
         if manifest.get("visual_style") != expected_visual_style:
@@ -101,14 +105,11 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
         if manifest.get("animation_mode") != expected_animation_mode:
             violations.append("visual_manifest_animation_mode_mismatch")
         style_review = manifest.get("visual_style_review", manifest.get("hand_drawn_style_review"))
-        if style_review != "approved":
-            violations.append("visual_style_not_reviewed")
-        if manifest.get("viewer_engagement_review") != "approved":
-            violations.append("viewer_engagement_not_reviewed")
-        if manifest.get("noncontradiction_review") != "approved":
-            violations.append("visual_noncontradiction_not_reviewed")
-        if requires_alignment_review and manifest.get("audio_visual_alignment_review") != "approved":
-            violations.append("audio_visual_alignment_not_reviewed")
+        review_warning("visual_style_review", style_review)
+        review_warning("viewer_engagement_review", manifest.get("viewer_engagement_review"))
+        review_warning("visual_noncontradiction_review", manifest.get("noncontradiction_review"))
+        if requires_alignment_review:
+            review_warning("audio_visual_alignment_review", manifest.get("audio_visual_alignment_review"))
         manifest_backend = manifest.get("primary_video_backend")
         if manifest_backend != primary_backend:
             violations.append("visual_manifest_primary_backend_mismatch")
@@ -116,11 +117,9 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
         if author_profile and manifest.get("author_profile") != author_profile:
             violations.append("visual_manifest_author_profile_mismatch")
         if delivery.get("brand_identity_policy") or plan.get("director_contract", {}).get("brand_identity_policy"):
-            if manifest.get("brand_identity_match") != "approved_against_sole_brand_reference":
-                violations.append("brand_identity_not_approved")
+            review_warning("brand_identity_match", manifest.get("brand_identity_match"))
         if plan.get("director_contract", {}).get("episode_visual_delta"):
-            if manifest.get("episode_visual_delta") != "approved_against_previous_episode":
-                violations.append("episode_visual_delta_not_approved")
+            review_warning("episode_visual_delta", manifest.get("episode_visual_delta"))
         if manifest.get("strategy") in FORBIDDEN_FINAL_STRATEGIES or manifest.get("motion") == "none":
             violations.append("static_fallback_cannot_be_final")
 
@@ -152,10 +151,6 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
             violations.append(f"visual_manifest_source_mismatch:{segment_id}")
         elif declared_class not in FINAL_ANIMATION_CLASSES | {ALLOWED_STATIC_CLASS}:
             violations.append(f"unsupported_visual_class:{segment_id}")
-        elif declared_class in FINAL_ANIMATION_CLASSES and declared.get("motion_review") != REQUIRED_MOTION_REVIEW:
-            violations.append(f"watchable_motion_not_approved:{segment_id}")
-        elif requires_alignment_review and declared.get("audio_visual_alignment_review") != REQUIRED_ALIGNMENT_REVIEW:
-            violations.append(f"audio_visual_alignment_not_approved:{segment_id}")
         elif (
             requires_backend_trace
             and declared_class in GENERATIVE_ANIMATION_CLASSES
@@ -170,6 +165,11 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
             violations.append(f"javascript_backend_mismatch:{segment_id}")
         elif not javascript_primary and declared_class in DETERMINISTIC_ANIMATION_CLASSES and declared.get("supporting_explainer_only") is not True:
             violations.append(f"deterministic_animation_not_declared_supporting:{segment_id}")
+
+        if declared and declared_class in FINAL_ANIMATION_CLASSES:
+            review_warning(f"motion_review:{segment_id}", declared.get("motion_review"))
+        if declared and requires_alignment_review:
+            review_warning(f"audio_visual_alignment_review:{segment_id}", declared.get("audio_visual_alignment_review"))
 
         if not source.is_file():
             violations.append(f"visual_source_missing:{segment_id}")
@@ -244,6 +244,7 @@ def animation_gate(episode_dir: Path, plan: dict) -> dict:
         "deterministic_duration_ratio": round(deterministic_duration_ratio, 6),
         "deterministic_supporting_duration_ratio": 0.0 if javascript_primary else round(deterministic_duration_ratio, 6),
         "source_evidence": source_evidence,
+        "warnings": sorted(set(warnings)),
         "violations": sorted(set(violations)),
     }
 

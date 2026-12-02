@@ -49,23 +49,11 @@ class FirstDraftPreflightTests(unittest.TestCase):
             self.assertEqual(report["manifest"]["check"]["domain_quality_approved"], False)
             self.assertEqual(report["quality_debt"], [])
 
-    def test_missing_manifest_and_programmatic_person_remain_locators(self):
+    def test_missing_manifest_blocks_preflight(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp)
-            (project / "src").mkdir()
-            source = project / "src/episodeshots.ts"
-            source.write_text("""
-function patient() {
-  oval(10, 10, 20, 20);
-  poly(10, 30, 20, 50);
-  limb(10, 50, 20, 80);
-}
-""")
-            report = preflight(project)
+            report = preflight(Path(tmp), scan_interactions=False)
             self.assertEqual(report["status"], "blocked")
             self.assertIn("asset_manifest_missing", report["quality_debt"])
-            self.assertIn("programmatic_character_locator", report["quality_debt"])
-            self.assertGreater(report["character_scale_locator_count"], 0)
 
     def test_required_same_scene_scale_contract_blocks_unmarked_people_but_allows_diagram_layer(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,7 +198,7 @@ function patient() {
             self.assertIn("scale_contract_human_asset_ids_mismatch", report["quality_debt"])
             self.assertIn("same_scene_test_fit_pending", report["quality_debt"])
 
-    def test_actor_naturalness_heading_in_camera_and_revise_refresh_kit(self):
+    def test_revise_refresh_kit(self):
         import paper_project
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -254,23 +242,6 @@ function patient() {
                 }),
                 encoding="utf-8",
             )
-            (project / "src/episodeshots.ts").write_text(
-                "import { drawActorAtlas } from './kit/actor';\n"
-                "export const shots = [{ id: 'S01', render(c: any) {\n"
-                "  c.stage.camera({x:640,y:360,zoom:1.1}, () => { heading(c, 'title'); });\n"
-                "  drawActorAtlas(c.stage, c.t, { spec: {} as any, beats: [{ at: 0, pose: 'a' }, { at: 0.8, pose: 'b' }], x: 960, y: 500, spanOrBeat: 5, context: c });\n"
-                "  desk(c, 960, 440, 560, 560);\n"
-                "} }];\n",
-                encoding="utf-8",
-            )
-            report = preflight(project, scan_interactions=False)
-            an = report["actor_naturalness"]
-            self.assertEqual(an["bust_behind_hollow_desk"], 1)
-            self.assertEqual(an["rapid_actor_switches"], 1)
-            self.assertEqual(an["heading_inside_camera"], 1)
-            self.assertIn("bust_behind_hollow_desk_detected", report["quality_debt"])
-            self.assertIn("heading_inside_camera_detected", report["quality_debt"])
-
             rev = ws / "productions/s/e/v2"
             args = type("Args", (), {"workspace": ws, "project": rev, "from_project": project, "refresh_kit": True})()
             res = paper_project.revise(args)

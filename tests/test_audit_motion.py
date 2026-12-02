@@ -49,7 +49,7 @@ class MotionAuditTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(score_path.read_bytes(), original)
 
-    def test_reports_repeated_recipe_and_missing_phases_without_blocking(self):
+    def test_reports_repeated_recipes_and_reads_only_declared_phases(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             score = {
@@ -60,7 +60,7 @@ class MotionAuditTests(unittest.TestCase):
                         "id": "a",
                         "start": 0,
                         "end": 6,
-                        "events": {"enter": 1, "contact": 3, "settle": 5},
+                        "events": {"enter": {"time": 1, "phase": "prepare"}, "contact": 3, "settle": 5},
                         "shot_recipe": {
                             "audience_read": "看到资料",
                             "visual_anchor": "资料袋",
@@ -88,6 +88,9 @@ class MotionAuditTests(unittest.TestCase):
             codes = {item["code"] for item in report["review_locators"]}
             self.assertIn("repeated_shot_recipe", codes)
             self.assertIn("representative_shot_unregistered", codes)
+            self.assertIn("motion_phase_evidence_incomplete", codes)
+            self.assertEqual(report["shots"][0]["missing_phases"], ["action", "reaction", "settle"])
+            self.assertFalse(any(report["shots"][1]["phase_coverage"].values()))
             self.assertTrue(all(item["blocks_stage_progress"] is False for item in report["quality_debt"]))
             self.assertEqual(report["summary"]["blocking_debt_count"], 0)
 

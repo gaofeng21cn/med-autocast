@@ -31,7 +31,7 @@ description: 把医学视频导演稿落实为可控的本地代码动画，选�
 
 当目标系列作者档案启用 `default_for_clinician` 时，所有医生身份、性别别名、generic、旧公共医生 ID 与自定义医生别名均使用当前作者私有姿态，具体人物读取目标作者档案。缺姿态沿同一母版补齐，不替换成公共医生，也不复制作者冒充多人。构建前回读源码实际素材 ID，预览后核对载荷、身份和身体尺度。
 
-人物中景需能读清脸、手和必要身体关系；复杂医学结构必须按叙事重量占足画面，缩得过小就换近景、拆成连续动作或使用更简洁结构，不靠标签说明。`scripts/audit_character_and_scale_contract.py` 只给待审定位，最终按职责、复杂度、接触和画面重量判断。
+人物中景需能读清脸、手和必要身体关系；复杂医学结构必须按叙事重量占足画面，缩得过小就换近景、拆成连续动作或使用更简洁结构，不靠标签说明。结合预览按职责、复杂度、接触和画面重量判断。
 
 新增纸上标题、标签和正文用 `Stage.label` 或 `textBox` 绑定真实局部安全区；`Stage.text` 是底层绘字，不承担自动排版。`audit_label_contract` 定位旧项目仍绕过区域的调用，实际越框、笔杆/夹子遮字及字幕冲突仍在正式预览中确认；不凭统计批量改位置。
 
@@ -43,7 +43,7 @@ description: 把医学视频导演稿落实为可控的本地代码动画，选�
 
 先把一个最有解释力的镜头做成真实风格帧与短动作，现场看原尺寸，再逐镜扩展。路径绘制用 `kit/paths.ts` 的 measurePath/trace/pointAt，镜头/物件轨道用 `kit/tracks.ts`；接触后的 settle 衰减到静止。纸材、透明叠色、网点和固定件用 `kit/materials.ts`，或直接自定义 Canvas。对象可以 on-twos，镜头和声音保留主时钟；不为风格感持续抖动所有层。
 
-每集扩展完整镜头前，先运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，确认人物完整性、姿态标尺、复杂对象阅读面积和动画参考接线已经进入可读质量债；再确认 Score 登记了 `signature_shot` 或 `representative_shot`，并先看该镜头的真实风格帧与短动作。制作或预览时调用 `scripts/audit_motion.py`；它只报告动作阶段缺口、事件死区、配方/事件重复、方向多样性和跨镜承接质量债，所有发现均保持 `blocks_stage_progress=false`。正式预览和渲染还应回读 `medical_animation_runtime_receipt/v1`，确认本次实际读取的 Score、bundle、素材、声音和工具版本。
+每集扩展完整镜头前，先运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，核对姿态标尺、素材清单和动画参考记录；再确认 Score 登记了 `signature_shot` 或 `representative_shot`，并先看该镜头的真实风格帧与短动作。制作或预览时调用 `scripts/audit_motion.py`；它只报告显式动作阶段的缺口、事件间隔、配方与事件重复及跨镜承接声明，所有发现均保持 `blocks_stage_progress=false`。正式预览和渲染还应回读 `medical_animation_runtime_receipt/v1`，确认本次实际读取的 Score、bundle、素材、声音和工具版本。
 
 构图由实际物件内容、认知主次与空间关系控制。PNG 透明外框和 bounds 帮助排除留白，不能自动决定物件大小。图层遮挡由容器/舞台局部层控制，接触点由素材登记或审定路径给出；医学生物结构不可由通用植物样例或自动生成路径代替。
 

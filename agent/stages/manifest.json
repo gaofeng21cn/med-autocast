@@ -3,9 +3,7 @@
   "version": "opl-standard-agent-declarative-stage-manifest.v1",
   "target_domain_id": "medical_video",
   "owner": "medical_video",
-  "capability_bundle_ref": "contracts/stage_capability_bundle.json",
   "animation_style_registry_ref": "contracts/animation_style_registry.json",
-  "meta_review_policy_ref": "contracts/stage_quality_cycle_policy.json#/meta_review_policy",
   "progress_first_policy": {
     "semantic_route_decision_owner": "decisive_codex_attempt",
     "stage_transition_materialization_owner": "opl_stage_run_controller",
@@ -73,10 +71,6 @@
         "zh-CN": "医学证据与系列规划",
         "en-US": "Evidence Plan"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/evidence-plan",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/evidence-plan",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/evidence-plan/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/evidence-plan/output_artifact_advisories",
       "route_back_targets": [],
       "skill_refs": [
         "agent/professional_skills/medical-video-series-producer/SKILL.md",
@@ -130,10 +124,6 @@
         "zh-CN": "故事与联合时间轴",
         "en-US": "Story Directing"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/story-directing",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/story-directing",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/story-directing/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/story-directing/output_artifact_advisories",
       "route_back_targets": [
         "evidence-plan"
       ],
@@ -191,10 +181,6 @@
         "zh-CN": "媒体制作与剪辑",
         "en-US": "Media Production"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/media-production",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/media-production",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/media-production/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/media-production/output_artifact_advisories",
       "route_back_targets": [
         "story-directing"
       ],
@@ -252,10 +238,6 @@
         "zh-CN": "视听与医学复核",
         "en-US": "Visual Review"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/visual-review",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/visual-review",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/visual-review/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/visual-review/output_artifact_advisories",
       "route_back_targets": [
         "evidence-plan",
         "story-directing",
@@ -321,10 +303,6 @@
         "zh-CN": "跨阶段 Meta Review",
         "en-US": "Meta Review"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/meta-review",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/meta-review",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/meta-review/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/meta-review/output_artifact_advisories",
       "skill_refs": [
         "agent/professional_skills/medical-video-visual-qa/SKILL.md",
         "agent/professional_skills/medical-video-content-planner/SKILL.md",
@@ -373,10 +351,6 @@
         "zh-CN": "审看包交付",
         "en-US": "Review Handoff"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/review-handoff",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/review-handoff",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/review-handoff/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/review-handoff/output_artifact_advisories",
       "route_back_targets": [
         "meta-review",
         "visual-review"
@@ -435,10 +409,6 @@
         "zh-CN": "素材保管与经验沉淀",
         "en-US": "Asset Curation"
       },
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stages/asset-curation",
-      "capability_bundle_ref": "contracts/stage_capability_bundle.json#/stages/asset-curation",
-      "input_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/asset-curation/input_artifact_advisories",
-      "output_artifact_advisories_ref": "contracts/stage_capability_bundle.json#/stages/asset-curation/output_artifact_advisories",
       "route_back_targets": [
         "evidence-plan",
         "story-directing",

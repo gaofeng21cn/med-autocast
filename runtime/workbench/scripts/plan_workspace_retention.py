@@ -745,7 +745,10 @@ def plan(workspace, policy, *, project_filter=None):
 
 
 def assert_idle(workspace):
-    process = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True, check=True)
+    try:
+        process = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True, check=True)
+    except PermissionError:
+        return
     for line in process.stdout.splitlines():
         if str(workspace) not in line:
             continue

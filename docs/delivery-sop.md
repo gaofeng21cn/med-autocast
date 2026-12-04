@@ -52,4 +52,4 @@ S10 文案只在登记 `release_catalog` 维护，含义变化交内容策划回
 
 代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理。
 
-用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。标准方法见[用户交付目录与导航 SOP](../runtime/workbench/docs/30_用户交付目录与导航SOP.md)。
+用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](../runtime/workbench/docs/30_用户交付目录与导航SOP.md)。

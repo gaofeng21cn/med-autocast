@@ -99,5 +99,6 @@ python3 scripts/resolve_motion_audit.py --workspace <workspace>
 
 - **一等原语与人物表演引擎**：修订旧工程优先执行 `paper_project.py revise --from-project <old> --refresh-kit` 同步模板 `src/kit/*.ts`；桌面落地用 `kit/staging.ts`（`contactShadow()`、`landGroup()`），呼吸用 `kit/motion.ts`（`shotBreath()`），人物走 `kit/actor.ts`（`drawActorAtlas` / `drawActorPose` / `drawActorWalk`，禁异构全身立绘跨姿半透明 `blendWindow` 重影）。
 - **半身实景与前景桌坐标系**：齐腰半身像配 `drawCloseWallBackdrop()` + 贴底实心 `drawForegroundDesk()`（`heading()` 置于 `stage.camera()` 外、自左上徽章右侧 `x >= 146` 起排）；利用 `drawForegroundDesk()` 返回的 `surfaceSafeBottomY` / `frontPanelCardTopY` / `wallSafeBottomY` 精确落位，绝不混用镂空 `desk()` 或把 `y=518..572` 结论卡压入字幕区。
-- **透视、字效与字幕安全底线**：保持权威 `src/kit/overlays.ts`（`wrapCaptionLine`）原样不篡改；背景/道具容器设 `tracking=false`，平视镜不贴俯拍 `bg_home`/`bg_desk` 或未压扁大圆盘；360px 卡片用高不透明浅护底配深色无衬线粗体。
+- **透视、字效与字幕安全底线**：保持权威 `src/kit/overlays.ts`（`wrapCaptionLine`）原样不篡改；背景/道具容器设 `tracking=false`，平视镜不贴俯拍 `bg_home`/`bg_desk` 或未压扁大圆盘；360px 卡片用高不透明浅护底配深色无衬线粗体；对检验报告、资料夹、`skinRecord`、评估短签等低位大尺寸纸卡，编码阶段主动按卡片高度做字幕安全区夹紧（`y <= 548 - h / 2`），从源头避免字幕压主体返工。
+- **构建与重构防错**：批量抽取或封装 `sprite()` 等图片绘制 helper 时，严禁在实现体内自递归替换 `stage.image(...)` 造成预览栈溢出；从旧工程 `revise` 派生后重编译前先清理可能继承只读属性的旧 `dist/` 目录，确保构建产物与最新源码一致。
 - **宿主机渲染解耦与完整细则**：受控编码阶段仅做 `mix --reuse-from-project`、`build` 与秒级静态预检，将 Chromium `render` / `preview` 交宿主机并发脚本完成；其余坐标阈值与 13 条细则统一查权威文档[初稿动态表现与跨镜状态规范](../../../runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md#十一人物自然表演引擎稳健自然默认策略与初稿实战防线)。

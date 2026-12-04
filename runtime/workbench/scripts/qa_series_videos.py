@@ -9,7 +9,10 @@ import subprocess
 from pathlib import Path
 from _opl_file_hash import sha256_file as sha256
 
-import yaml
+try:
+    import yaml
+except ModuleNotFoundError:
+    yaml = None  # type: ignore[assignment]
 
 from build_episode_video import parse_srt as _parse_srt_tuples
 from delivery_contract import animation_gate

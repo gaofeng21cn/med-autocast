@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 from functools import lru_cache
 import json
@@ -8,8 +10,15 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-import pysubs2
-import yaml
+try:
+    import pysubs2
+except ModuleNotFoundError:
+    pysubs2 = None  # type: ignore[assignment]
+
+try:
+    import yaml
+except ModuleNotFoundError:
+    yaml = None  # type: ignore[assignment]
 
 from workbench_config import load_author_profile, resolve_font, workspace_path
 
@@ -79,12 +88,32 @@ def strip_line_end_punctuation(text: str) -> str:
     return re.sub(r"[，。；：、！？,.!?;:]+$", "", text.strip())
 
 
+def _parse_srt_timestamp(raw: str) -> float:
+    hh, mm, rest = raw.strip().replace(",", ".").split(":")
+    return int(hh) * 3600.0 + int(mm) * 60.0 + float(rest)
+
+
 def parse_srt(path: Path) -> list[tuple[float, float, str]]:
-    subs = pysubs2.load(str(path), encoding="utf-8-sig")
-    return [
-        (event.start / 1000.0, event.end / 1000.0, event.plaintext.strip())
-        for event in subs
-    ]
+    if pysubs2 is not None:
+        subs = pysubs2.load(str(path), encoding="utf-8-sig")
+        return [
+            (event.start / 1000.0, event.end / 1000.0, event.plaintext.strip())
+            for event in subs
+        ]
+    raw_text = path.read_text(encoding="utf-8-sig")
+    cues: list[tuple[float, float, str]] = []
+    for block in re.split(r"\r?\n\s*\r?\n", raw_text.strip()):
+        lines = [line.rstrip("\r") for line in block.splitlines() if line.strip()]
+        if len(lines) < 2:
+            continue
+        ts_idx = 0 if "-->" in lines[0] else 1
+        if ts_idx >= len(lines) or "-->" not in lines[ts_idx]:
+            continue
+        start_s, end_s = lines[ts_idx].split("-->", 1)
+        text = "\n".join(lines[ts_idx + 1:]).strip()
+        text = re.sub(r"\{[^}]*\}|<[^>]+>", "", text).strip()
+        cues.append((_parse_srt_timestamp(start_s.strip().split()[0]), _parse_srt_timestamp(end_s.strip().split()[0]), text))
+    return cues
 
 
 def normalize_cues(cues: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:

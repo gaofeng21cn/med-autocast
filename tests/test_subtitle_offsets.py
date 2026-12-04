@@ -8,7 +8,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'runtime/workbench/scripts'))
 
-import pysubs2
+try:
+    import pysubs2
+except ModuleNotFoundError:
+    pysubs2 = None
 
 from build_episode_video import (
     Canvas,
@@ -22,6 +25,7 @@ from qa_series_videos import parse_srt as qa_parse_srt
 from workbench_config import resolve_font
 
 
+@unittest.skipIf(pysubs2 is None, "pysubs2 is an optional subtitle rendering dependency")
 class SubtitleOffsetsTests(unittest.TestCase):
     def render_ass(self, offsets=None, annotations=None, cues=None, canvas=Canvas()):
         with tempfile.TemporaryDirectory() as directory:

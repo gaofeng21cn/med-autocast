@@ -9,14 +9,9 @@ import subprocess
 from pathlib import Path
 from _opl_file_hash import sha256_file as sha256
 
-try:
-    import yaml
-except ModuleNotFoundError:
-    yaml = None  # type: ignore[assignment]
-
 from build_episode_video import parse_srt as _parse_srt_tuples
 from delivery_contract import animation_gate
-from workbench_config import load_workbench, production_root_for, resolve_font, series_paths, workspace_path
+from workbench_config import load_workbench, load_yaml, production_root_for, resolve_font, series_paths, workspace_path
 
 
 EPISODE_RE = re.compile(r"^(?:e)?(\d{2})_(.+)$", re.IGNORECASE)
@@ -366,7 +361,7 @@ def main() -> None:
             failures.append({"episode": episode_dir.name, "missing_files": [str(plan_path)]})
             continue
         if plan is None:
-            plan = yaml.safe_load(plan_path.read_text(encoding="utf-8"))
+            plan = load_yaml(plan_path)
             audio_root = (episode_dir / plan.get("audio", {}).get("source", "audio/local_voice/narration-normalized.wav")).parent
             inputs = {
                 "kind": "production_plan",

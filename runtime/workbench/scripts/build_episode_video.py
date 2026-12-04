@@ -15,12 +15,7 @@ try:
 except ModuleNotFoundError:
     pysubs2 = None  # type: ignore[assignment]
 
-try:
-    import yaml
-except ModuleNotFoundError:
-    yaml = None  # type: ignore[assignment]
-
-from workbench_config import load_author_profile, resolve_font, workspace_path
+from workbench_config import load_author_profile, load_yaml, resolve_font, workspace_path
 
 OFFSET_RE = re.compile(r"([+-]\d+)([+-]\d+)")
 DEFAULT_CUE_OFFSET = "+0+16"
@@ -111,7 +106,9 @@ def parse_srt(path: Path) -> list[tuple[float, float, str]]:
             continue
         start_s, end_s = lines[ts_idx].split("-->", 1)
         text = "\n".join(lines[ts_idx + 1:]).strip()
-        text = re.sub(r"\{[^}]*\}|<[^>]+>", "", text).strip()
+        text = re.sub(r"<br\s*/?>|\\[Nn]", "\n", text, flags=re.IGNORECASE)
+        text = re.sub(r"\{[^}]*\}|<[^>]+>", "", text)
+        text = "\n".join(part.strip() for part in text.splitlines() if part.strip())
         cues.append((_parse_srt_timestamp(start_s.strip().split()[0]), _parse_srt_timestamp(end_s.strip().split()[0]), text))
     return cues
 
@@ -134,7 +131,7 @@ def normalize_cues(cues: list[tuple[float, float, str]]) -> list[tuple[float, fl
 
 
 def load_visual_timeline(plan: Path, candidates: Path) -> list[dict]:
-    data = yaml.safe_load(plan.read_text(encoding="utf-8"))
+    data = load_yaml(plan)
     timeline = data.get("visual_timeline") or []
     if not timeline:
         raise SystemExit(f"No visual_timeline entries found in {plan}")
@@ -767,7 +764,7 @@ def main() -> None:
     args = parser.parse_args()
 
     author_path, author = load_author_profile(profile_path=args.author_profile, series_id=args.series)
-    plan_data = yaml.safe_load(args.plan.read_text(encoding="utf-8"))
+    plan_data = load_yaml(args.plan)
     canvas = Canvas.from_plan(plan_data)
     plan_author = plan_data.get("delivery", {}).get("author_profile")
     if plan_author and plan_author != author["profile_id"]:

@@ -66,3 +66,9 @@
 独立 `mac-media-assets` 是默认发现入口。动画制作先用 native `assets --library external --animation-reference --query <动作或视觉锚点>` 得到按可运行动作、代码组件、分层部件和环境排序的候选，再实际查看 `resolved_payloads` 的原图/动作与本库 Skill。它只提供可复用下限，`creative_ceiling=open`；按本集故事决定复用、适配、另找合法素材或 ImageGen 新创，不设复用率，也不让已有素材决定故事、构图、风格、镜头数或新效果。库缺失、无匹配或旧素材不合适时继续新创与其他工作，质量债随交接保留。实际取用用 `media_asset_library use --project <单集路径> --id <精确外库ID>`；取用动作/代码包后检查项目 `animation_references[]`，再沿用工作台版本包与 uses，复制后当前镜头重新审查；作者范围仍按作者档案约束。安装/发现方法见 `docs/media-assets-integration.md`。
 
 按中文对象、动作和叙事用途检索外库，使用 `collections` 查看装配与事件关系，查看真实小样后决定是否 `use-collection`。集合不固定故事与构图，欠项保留债务继续新创。部件bounds分别使用，不把单层总览当可配准分层。完整方法由资产策展Skill与随包 docs/32_资产发现与可重组事件SOP.md 提供。
+
+## v2.1 黄金开场择优与内联多音字预检
+
+- 起草分镜与口播初稿前先参考 `agent/knowledge/script_hook_exemplars.md`，内部对比 3 个前 3 秒开场钩子择优落笔，杜绝教科书定义式开场与长难书面句。
+- 分镜口播落盘前，直接运行 `python3 runtime/workbench/scripts/check_medical_polyphones.py` 完成医学易错多音字扫描并在初稿阶段即修正注音标记，避免留到后期配音返工。
+- 保持弹性开放：若仅要求产出选题调研与分镜口播稿（`express_script_storyboard`），无需因缺少渲染后端或私有立绘而阻断交付。

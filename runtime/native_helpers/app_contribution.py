@@ -12,8 +12,18 @@ import sys
 import tempfile
 import uuid
 
-from med_autocast import ContractError, local_path, mapping
-import yaml
+HELPER_DIR = Path(__file__).resolve().parent
+if str(HELPER_DIR) not in sys.path:
+    sys.path.insert(0, str(HELPER_DIR))
+
+from med_autocast import ContractError, local_path, mapping  # noqa: E402
+
+try:
+    import yaml  # type: ignore[import-untyped]
+    YAML_ERRORS: tuple[type[BaseException], ...] = (yaml.YAMLError,)
+except ModuleNotFoundError:
+    yaml = None  # type: ignore[assignment]
+    YAML_ERRORS = ()
 
 
 def _ensure_opl_client() -> None:
@@ -32,7 +42,6 @@ def _ensure_opl_client() -> None:
         if repo_path:
             candidates.append(Path(repo_path) / 'sdks/python-client/src')
     for parent in Path(__file__).resolve().parents:
-        candidates.append(parent / '.worktrees/opl-v2/sdks/python-client/src')
         candidates.append(parent / 'one-person-lab/sdks/python-client/src')
     for candidate in candidates:
         if (candidate / 'opl_client/__init__.py').is_file() and str(candidate) not in sys.path:
@@ -405,7 +414,7 @@ def main() -> int:
         result = record_note(root, value) if command == 'note' else read_workspace(root, value, command)
         if opl_helpers is not None and command != 'note':
             result = {**opl_helpers.ready_envelope(package_id=PACKAGE_ID, data=result['data']), **result}
-    except (ValueError, OSError, TypeError, KeyError, yaml.YAMLError) as exc:
+    except (ValueError, OSError, TypeError, KeyError, *YAML_ERRORS) as exc:
         result = {'state': 'unavailable', 'reason': str(exc), 'error': {'message': str(exc)}}
         if opl_helpers is not None:
             result = {**result, **opl_helpers.unavailable_envelope(package_id=PACKAGE_ID, reason=str(exc))}

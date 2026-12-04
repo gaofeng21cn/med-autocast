@@ -15,7 +15,7 @@ description: 使用 Med Auto Cast 规划、制作、修订和审查医学科普�
 
 品牌露出与人物出镜独立：固定图形印记、字体、材质、位置或片尾动作也能建立系列识别，不能把品牌一致性解释成每集必须出现医生人物。人物是否进入画面由该集叙事和作者档案决定。
 
-优先从主机已登记的 OPL 入口调用 `plan-series`、`produce-episodes` 或 `review-delivery`。公开合同见 `contracts/action_catalog.json`；如果还未安装/登记，就在当前获授权会话中使用专业 Skill 与本地辅助程序，说明这不构成 OPL 托管运行或资格通过。
+优先从主机已登记的 OPL 入口调用 `plan-series`、`produce-episodes` 或 `review-delivery`。公开合同见 `agent/stages/manifest.json`；如果还未安装/登记，就在当前获授权会话中使用专业 Skill 与本地辅助程序，说明这不构成 OPL 托管运行或资格通过。
 
 首次准备本地环境由智能体按`docs/installation.md`调用随包 `runtime/workbench/scripts/setup_workbench.sh --workspace <新目录>`；先检查已有工作区，不能覆盖其专用实现。环境就绪、作者基线、真实语音/成片验收分开；可选模型不阻断核心安装。
 
@@ -44,7 +44,7 @@ description: 使用 Med Auto Cast 规划、制作、修订和审查医学科普�
 
 代码动画的初稿扩展必须先登记 `signature_shot` 并完成真实短动作；预览/渲染自动写入 `motion_audit` 与 `medical_animation_runtime_receipt/v1`。前者只提供非阻断导演质量债，后者绑定实际工具和输入指纹；两者都不能替代连续动态、听感或医学审查。详见 `runtime/workbench/docs/41_代码动画动作审片与运行时回执.md`。
 
-整季或大批量复核先运行 `scripts/build_episode_review_queue.py` 建立逐集任务队列，再分别消费声音链与视觉语义证据。队列只导航当前工程和下一步检查，不按源码统计、元数据或代表集结果批准其他集；未覆盖范围保留 pending，其他可消费工作继续。
+整季或大批量复核先运行 `runtime/workbench/scripts/build_episode_review_queue.py` 建立逐集任务队列，再分别消费声音链与视觉语义证据。队列只导航当前工程和下一步检查，不按源码统计、元数据或代表集结果批准其他集；未覆盖范围保留 pending，其他可消费工作继续。
 
 纸剧场实际操作统一走 `paper_project`，按 `runtime/workbench/docs/20_纸剧场单集工具与局部返修.md` 执行初始化/接入、素材台、精确声段配音、真实时码、ASR 辅助字幕、邻镜预览、混音、导出和审看交付。用 `library` 查询跨集纸件；医生品牌来自工作区。新工具减少搬运，不代替导演判断或视觉探索。
 
@@ -58,7 +58,7 @@ description: 使用 Med Auto Cast 规划、制作、修订和审查医学科普�
 
 纸剧场的视觉丰富度与配乐先从导演阶段联合设计，方法见 `runtime/workbench/docs/22_纸面舞台与声音导演.md`。完整环境板建立纸面空间，透明主体负责可见事件，前景提供真实遮挡；通用 scene 模块控制层序与布局，镜头保留创作自由。音乐支持曲库、明确许可的生成或本地原创演奏，现有 `paper_project mix --music-plan` 可混分轨并按实际旁白压低音乐。素材、声音与邻镜状态的 Review 持续进行，不增加脚本启动门；品牌动机、医生形象和声线仍从工作区读取。
 
-Manifest 的六阶段路线是 `evidence-plan -> story-directing -> media-production -> visual-review -> meta-review -> review-handoff`；`asset-curation` 是交付后的可选集中沉淀，素材策展能力也贯穿制作。导演准备先查库并看实际原件/动作，制作中独立保存有价值的纸件、组件、声音与来源；清理前保全。由 `medical-video-asset-curator` 使用 `paper_project library` 的只读查询、独立版本包、看图库和精确版本复用；作者/声线母版仍在作者档案，医学、动态和听感状态不因入库升级。方法见 `runtime/workbench/docs/23_可复用素材保管与策展.md`。每个 Stage 的 prompt、专业 Skill、quality gate、工具和推荐产物可由 `contracts/stage_capability_bundle.json` 查询，动画风格与渲染器可由 `contracts/animation_style_registry.json` 查询。
+Manifest 的六阶段路线是 `evidence-plan -> story-directing -> media-production -> visual-review -> meta-review -> review-handoff`；`asset-curation` 是交付后的可选集中沉淀，素材策展能力也贯穿制作。导演准备先查库并看实际原件/动作，制作中独立保存有价值的纸件、组件、声音与来源；清理前保全。由 `medical-video-asset-curator` 使用 `paper_project library` 的只读查询、独立版本包、看图库和精确版本复用；作者/声线母版仍在作者档案，医学、动态和听感状态不因入库升级。方法见 `runtime/workbench/docs/23_可复用素材保管与策展.md`。每个 Stage 的 prompt、专业 Skill、quality gate、工具和推荐产物可由 `agent/stages/manifest.json` 查询，动画风格与渲染器可由 `contracts/animation_style_registry.json` 查询。
 
 能力包、`requires`、artifact envelope 和风格注册表是定位与交接建议，不是阻断流程的脚本 DSL。模型输出不完整、字段缺失、未列出的可消费材料或工具能力不足，优先保留已有结果、记录 `quality_debt`、`route_back` 或工具 blocker 并继续推进。工具失败时保留部分结果并物化可读诊断；OPL 可将诊断作为进度按默认路由继续。不能仅凭退出码、质量预算耗尽或材料不完整结束流程；只有连可读诊断都无法形成，或命中权限、身份/当前性、执行器不可用、明确人工决定和不可逆授权等真实硬边界时才停止。
 
@@ -86,7 +86,7 @@ Stage 返回尽量引用真实产物与版本/来源信息，给出质量债务�
 
 过程按 OPL 已声明的 Stage 拆分输入、输出与 owner。自然语言交接引用实际内容、工程和审查材料，保存在 `deliveries/<series>/stages/<stage_id>/`；推荐位置用于找材料，不是阻断字段门。精确交付 manifest 位于 `deliveries/<series>/<episode>/manifest.json`，用户最新版指针仍由 `deliveries/<series>/<episode>.json` 记录。旧包完整移到 `archive/deliveries/<series>/<episode>/<revision>/`，再安装新包并回读；不在 publish 留旧入口或归档链接。
 
-代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理，不猜最大版本、不重渲染、不升级审核状态。Stage 职责与交付结构见工作台目录规范。
+代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `runtime/workbench/scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理，不猜最大版本、不重渲染、不升级审核状态。Stage 职责与交付结构见工作台目录规范。
 
 
 中文旁白先由内容/导演按语境确定多音字与术语读音，再由后端原生发音控制执行。VoxCPM2 的 `tts_text` 与正文分离，注音变化纳入缓存；已明确拒用的旧 take 不得复用。首句与高风险词所在整段、场景接缝及最终混音分别听辨；普通 ASR 同字转写、响度和注音输入成功不等于发音通过。听辨缺项保留候选与质量债，不伪造审核。见 `runtime/workbench/docs/27_中文配音发音控制与听辨SOP.md`。
@@ -97,7 +97,7 @@ Stage 返回尽量引用真实产物与版本/来源信息，给出质量债务�
 
 先把反向坐椅、滑步、假交接、遮字和不自然裁切等历史问题落实到初稿试装。按 `first_draft_preflight.py` 和构建报告中的 `interaction_source` 找具体镜头，再检查时间窗口内的实际空间关系、动作和阅读顺序。通用修正回到专业入口，细节见 `runtime/workbench/docs/45_初稿质量经验与前置检查.md`。
 
-初稿质量的默认做法见 `runtime/workbench/docs/28_初版质量与高效返修流程.md` 和 `runtime/workbench/docs/45_初稿质量经验与前置检查.md`：患者任务与可见事件先行，先运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty` 定位人物完整性、姿态标尺、复杂对象阅读面积和动画参考接线，再验证代表镜头及完整代表集，最后扩展同类制作；复用技法而非统一构图。实际检查单件 alpha、多底色边缘、内容比例和按语境注音的首句/术语整段小样。源码或素材改变后统一 paper_project build/preview/render 并回读真实帧及当前母版，成功退出可能只保存诊断。初始化/增量升级会补 `work/first-draft-review.md`，已有记录不覆盖；它是工作记录而非状态权威或启动门。经验回到最早 Stage 提示、专业 Skill 与复用库，病例、品牌和声线参数留目标工作区。尚未完成的连续动态、实际听感和医学复核不因批量编码升级。
+初稿质量的默认做法见 `runtime/workbench/docs/28_初版质量与高效返修流程.md` 和 `runtime/workbench/docs/45_初稿质量经验与前置检查.md`：患者任务与可见事件先行，先运行 `runtime/workbench/scripts/first_draft_preflight.py --project <单集工程> --pretty` 定位人物完整性、姿态标尺、复杂对象阅读面积和动画参考接线，再验证代表镜头及完整代表集，最后扩展同类制作；复用技法而非统一构图。实际检查单件 alpha、多底色边缘、内容比例和按语境注音的首句/术语整段小样。源码或素材改变后统一 paper_project build/preview/render 并回读真实帧及当前母版，成功退出可能只保存诊断。初始化/增量升级会补 `work/first-draft-review.md`，已有记录不覆盖；它是工作记录而非状态权威或启动门。经验回到最早 Stage 提示、专业 Skill 与复用库，病例、品牌和声线参数留目标工作区。尚未完成的连续动态、实际听感和医学复核不因批量编码升级。
 
 ## 跨工作区医学视频资产库
 
@@ -131,7 +131,7 @@ python3 runtime/native_helpers/med_autocast.py assets --workspace <workspace> --
 
 ## 知识来源与经验写回
 
-采用 OPL 知识 v2 合同：`scope` 区分产品、用户或团队、主题、项目；`content_kind` 区分机制、政策、时点状态和决策。通用制作规则在 `agent/knowledge/`，由 `contracts/durable_knowledge_catalog.json` 声明。作者偏好、主题经验和项目决定按当前授权绑定到唯一正文；有 Obsidian 等个人库时直接引用，无库时使用工作目录，可按项混合，不生成第二份可编辑正文。作者执行配置、声线原件、制作工程和审核事实继续由原工作台维护。
+采用 OPL 知识 v2 合同：`scope` 区分产品、用户或团队、主题、项目；`content_kind` 区分机制、政策、时点状态和决策。通用制作规则在 `agent/knowledge/`，由 `agent/stages/manifest.json` 声明。作者偏好、主题经验和项目决定按当前授权绑定到唯一正文；有 Obsidian 等个人库时直接引用，无库时使用工作目录，可按项混合，不生成第二份可编辑正文。作者执行配置、声线原件、制作工程和审核事实继续由原工作台维护。
 
 直接 Skill 使用 `opl knowledge prepare --repo <agent-root> --domain medical_video --stage <stage-id> --workspace <workspace-root> --task-intent <action-id> --output <binding.json>`；随后用 `opl knowledge read-context --binding <binding.json> --json` 读取冻结正文。托管 StageRun 通过同一机制绑定生产、审阅和修复所用版本。引用知识 ID、scope、来源版本与摘要，不把目录清单当已读取知识。
 

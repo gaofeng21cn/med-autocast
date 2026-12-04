@@ -84,6 +84,10 @@
         "runtime/workbench/docs/28_初版质量与高效返修流程.md",
         "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md",
         "runtime/workbench/docs/46_医学科普独立调研SOP.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py"
       ]
     },
     {
@@ -140,6 +144,11 @@
         "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
         "runtime/workbench/docs/28_初版质量与高效返修流程.md",
         "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py",
+        "runtime/workbench/scripts/check_medical_polyphones.py"
       ]
     },
     {
@@ -198,6 +207,11 @@
         "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
         "runtime/workbench/docs/28_初版质量与高效返修流程.md",
         "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py",
+        "runtime/workbench/scripts/check_medical_polyphones.py"
       ]
     },
     {
@@ -254,6 +268,10 @@
         "docs/workspace-adapter.md",
         "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
         "runtime/workbench/docs/28_初版质量与高效返修流程.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py"
       ]
     },
     {
@@ -311,6 +329,10 @@
       "policy_refs": [
         "agent/policies/production-policy.md",
         "docs/workspace-adapter.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py"
       ]
     },
     {
@@ -370,6 +392,10 @@
         "agent/policies/production-policy.md",
         "docs/workspace-adapter.md",
         "runtime/workbench/docs/30_用户交付目录与导航SOP.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py"
       ]
     },
     {
@@ -427,6 +453,10 @@
         "docs/workspace-adapter.md",
         "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
         "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md"
+      ],
+      "tool_refs": [
+        "runtime/native_helpers/med_autocast.py",
+        "runtime/native_helpers/workbench_tool.py"
       ]
     }
   ]

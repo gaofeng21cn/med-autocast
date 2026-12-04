@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Workspace-shared Node.js build dependency pool keyed by lockfile fingerprint.
 
-Delegates generic pool management to `opl_framework.shared_node_deps` while
+Delegates generic pool management to `workbench_core.shared_node_deps` while
 preserving MAC schema and environment variable bindings.
 """
 from __future__ import annotations
@@ -9,11 +9,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from _opl_framework_bootstrap import bootstrap_opl_framework
 
-bootstrap_opl_framework()
 
-from opl_framework.shared_node_deps import (  # noqa: E402
+from workbench_core.shared_node_deps import (  # noqa: E402
     DEP_SECTIONS,
     SharedNodeDepsConfig,
     build_shared_node_env,

@@ -16,11 +16,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from _opl_framework_bootstrap import bootstrap_opl_framework
 
-bootstrap_opl_framework()
 
-from opl_framework.workspace_storage import (  # noqa: E402
+from workbench_core.workspace_storage import (  # noqa: E402
     allocated_bytes,
     convert_png_to_lossless_webp as convert_png,
     convert_wav_to_lossless_flac as convert_wav,

@@ -7,8 +7,14 @@ import hashlib
 import json
 import math
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+for _parent in Path(__file__).resolve().parents:
+    for _sp in sorted((_parent / ".venv" / "lib").glob("python*/site-packages")):
+        if _sp.is_dir() and str(_sp) not in sys.path:
+            sys.path.insert(0, str(_sp))
 
 import numpy as np
 import pyloudnorm as pyln

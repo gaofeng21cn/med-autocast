@@ -36,7 +36,8 @@ def _ensure_opl_client() -> None:
     for env_var in ('OPL_PYTHON_CLIENT_DIR', 'OPL_PYTHON_SDK_ROOT'):
         env_path = os.environ.get(env_var, '').strip()
         if env_path:
-            candidates.append(Path(env_path))
+            base = Path(env_path)
+            candidates.extend((base / 'src', base))
     for repo_var in ('OPL_FRAMEWORK_ROOT', 'OPL_OWNER_REPO_ROOT'):
         repo_path = os.environ.get(repo_var, '').strip()
         if repo_path:

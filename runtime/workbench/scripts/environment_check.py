@@ -14,11 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from _opl_framework_bootstrap import bootstrap_opl_framework
 
-bootstrap_opl_framework()
 
-from opl_framework.dependency_probe import (  # noqa: E402
+from workbench_core.dependency_probe import (  # noqa: E402
     probe_cli_command,
     probe_node_playwright,
     probe_python_module,

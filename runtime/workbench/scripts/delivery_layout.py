@@ -13,7 +13,7 @@ def save(path: Path, value: dict) -> None:
 
 def _compact_archived_wavs(backup: Path) -> None:
     """Losslessly archive WAV copies inside a retired delivery backup as exact-restore FLAC."""
-    from opl_framework.delivery_layout import compact_archived_wav_files
+    from workbench_core.delivery_layout import compact_archived_wav_files
 
     compact_archived_wav_files(
         backup / 'record',
@@ -54,7 +54,7 @@ def _prune_old_archived_deliveries(archive_episode_dir: Path, keep_latest: int) 
         d.name for d in archive_episode_dir.iterdir()
         if d.is_dir() and is_pinned_delivery_snapshot(d)[0]
     ]
-    from opl_framework.delivery_layout import prune_archived_versions
+    from workbench_core.delivery_layout import prune_archived_versions
 
     return prune_archived_versions(
         archive_episode_dir,
@@ -89,10 +89,8 @@ def archive_destination(workspace: Path, series: str, episode: str) -> Path:
 
 def install(workspace: Path, series: str, episode: str, user_stage: Path, record_stage: Path) -> dict:
     """Replace one episode's selected files and receipt with rollback on error."""
-    from _opl_framework_bootstrap import bootstrap_opl_framework
 
-    bootstrap_opl_framework()
-    from opl_framework.delivery_layout import transactional_swap_directories
+    from workbench_core.delivery_layout import transactional_swap_directories
 
     loc = locations(workspace, series, episode)
     user, record, pointer = loc['user'], loc['record'], loc['pointer']

@@ -26,11 +26,9 @@ from pathlib import Path
 
 import yaml
 
-from _opl_framework_bootstrap import bootstrap_opl_framework
 
-bootstrap_opl_framework()
 
-from opl_framework.workspace_storage import (  # noqa: E402
+from workbench_core.workspace_storage import (  # noqa: E402
     build_storage_report as _fw_build_storage_report,
     clone_or_copy,
     cow_dedup_directory as _fw_cow_dedup_directory,

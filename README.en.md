@@ -38,6 +38,10 @@ A series can reuse its approved author style, voice, and assets. If only a few s
 
 When it is time to review, you get the video, subtitles, publication copy, and any outstanding review items together. Approved assets and methods can serve the next episode or a revision of an older one. [Production workflow](agent/policies/production-policy.md) · [Animation techniques](runtime/workbench/docs/26_代码动画技法与风格工作流.md)
 
+With authorized reference audio, VoxCPM2 can synthesize conversational narration with natural emphasis and pauses. Large batches can be offloaded to a configured remote CUDA GPU. [Narration and media backends](agent/professional_skills/medical-video-backends/SKILL.md)
+
+In workbench v0.3.31, a Python standard-library fallback parses SRT subtitles without extra dependencies when `pysubs2` is unavailable. The decoupled `workbench_core` provides shared helpers for environment checks, workspace storage, and delivery layout, preserving baseline functionality (L0) for standalone workbenches.
+
 ## Install And Get Started
 
 Install **Med Auto Cast** from the OPL Software Center. Open a new task with a topic, audience, and target length, then start by reviewing the angle and narration for one episode. To revise existing work, point MAC to its production folder. [Installation and setup](docs/installation.md) · [Current capabilities](docs/status.md)

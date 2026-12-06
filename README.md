@@ -38,6 +38,10 @@ Med Auto Cast 帮医生、健康教育工作者和创作者把一个患者关心
 
 审看时你能同时拿到成片、字幕、发布文案和待复核项。认可的素材与制作方法可以留给下一集，或用来修订已经做过的作品。[制作流程](agent/policies/production-policy.md) · [动画技法](runtime/workbench/docs/26_代码动画技法与风格工作流.md)
 
+使用授权参考音频时，VoxCPM2 可合成带自然重音和停连的口语旁白。大批量合成可卸载到已配置的远端 CUDA GPU（GPU Offload）。[旁白与媒体后端](agent/professional_skills/medical-video-backends/SKILL.md)
+
+工作台 v0.3.31 在缺少 `pysubs2` 时，用 Python 标准库解析 SRT 字幕，无需额外依赖。独立的 `workbench_core` 提供环境检查、工作区存储和交付目录管理等通用辅助能力，为独立运行的工作台保留基础能力（L0）。
+
 ## 安装与开始使用
 
 在 OPL 软件中心安装 **Med Auto Cast**。打开一个新任务，给出主题、受众和大致时长，先看一期的选题和旁白方向。也可以给一个已有制作目录，接着修订当前作品。[安装与环境准备](docs/installation.md) · [当前能力与验证范围](docs/status.md)

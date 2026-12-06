@@ -9,6 +9,7 @@ import re
 from _opl_file_hash import sha256_file
 import yaml
 from pathlib import Path
+from narration_text_guard import validate_narration_beats
 
 RISK_PATTERNS = {
     "还": "按语境区分 HAI2（仍然/另外）与 HUAN2（归还）",
@@ -21,6 +22,49 @@ RISK_PATTERNS = {
     "调药": "TIAO2 YAO4",
     "抽血": "CHOU1 XUE4",
     "血钠": "XUE4 NA4",
+    "血压": "XUE4 YA1",
+    "血糖": "XUE4 TANG2",
+    "血脂": "XUE4 ZHI1",
+    "贫血": "PIN2 XUE4",
+    "出血": "CHU1 XUE4",
+    "止血": "ZHI3 XUE4",
+    "带血": "DAI4 XUE4",
+    "便血": "BIAN4 XUE4",
+    "血管": "XUE4 GUAN3",
+    "血栓": "XUE4 SHUAN1",
+    "非甾体": "FEI1 ZAI1 TI3",
+    "甾体": "ZAI1 TI3",
+    "细菌": "XI4 JUN1",
+    "耐药菌": "NAI4 YAO4 JUN1",
+    "链球菌": "LIAN4 QIU2 JUN1",
+    "菌群": "JUN1 QUN2",
+    "抗菌": "KANG4 JUN1",
+    "双相": "SHUANG1 XIANG4",
+    "恶心": "E3 XIN1",
+    "眩晕": "XUAN4 YUN1",
+    "晕厥": "YUN1 JUE2",
+    "咽炎": "YAN1 YAN2",
+    "吞咽": "TUN1 YAN4",
+    "咽痛": "YAN1 TONG4",
+    "创伤": "CHUANG1 SHANG1",
+    "创面": "CHUANG1 MIAN4",
+    "栓塞": "SHUAN1 SE4",
+    "梗塞": "GENG3 SE4",
+    "鼻塞": "BI2 SE4",
+    "动脉": "DONG4 MAI4",
+    "静脉": "JING4 MAI4",
+    "脉搏": "MAI4 BO2",
+    "分泌": "FEN1 MI4",
+    "泌尿": "MI4 NIAO4",
+    "剂量": "JI4 LIANG4",
+    "测量": "CE4 LIANG2",
+    "尽量": "JIN3 LIANG4",
+    "处理": "CHU3 LI3",
+    "处方": "CHU3 FANG1",
+    "适应": "SHI4 YING4",
+    "反应": "FAN3 YING4",
+    "禁忌": "JIN4 JI4",
+    "黏膜": "NIAN2 MO2",
     "多年间": "DUO1 NIAN2 JIAN1",
     "应立即": "YING1 LI4 JI2",
 }
@@ -41,9 +85,19 @@ def annotation_spans(value):
     return spans
 
 
-TARGET_CHAR = {"重影": "重", "重建": "重", "长期": "长", "生长": "长",
-               "调节": "调", "调整": "调", "调药": "调", "抽血": "血", "血钠": "血",
-               "多年间": "间", "应立即": "应", "还": "还"}
+TARGET_CHAR = {
+    "重影": "重", "重建": "重", "长期": "长", "生长": "长",
+    "调节": "调", "调整": "调", "调药": "调", "抽血": "血", "血钠": "血",
+    "血压": "血", "血糖": "血", "血脂": "血", "贫血": "血", "出血": "血",
+    "止血": "血", "带血": "血", "便血": "血", "血管": "血", "血栓": "血",
+    "非甾体": "甾", "甾体": "甾", "细菌": "菌", "耐药菌": "菌", "链球菌": "菌",
+    "菌群": "菌", "抗菌": "菌", "双相": "相", "恶心": "恶", "眩晕": "晕",
+    "晕厥": "晕", "咽炎": "咽", "吞咽": "咽", "咽痛": "咽", "创伤": "创",
+    "创面": "创", "栓塞": "塞", "梗塞": "塞", "鼻塞": "塞", "动脉": "脉",
+    "静脉": "脉", "脉搏": "脉", "分泌": "泌", "泌尿": "泌", "剂量": "量",
+    "测量": "量", "尽量": "量", "处理": "处", "处方": "处", "适应": "应",
+    "反应": "应", "禁忌": "禁", "黏膜": "黏", "多年间": "间", "应立即": "应", "还": "还",
+}
 
 
 def main():
@@ -63,6 +117,8 @@ def main():
         episodes = load(root / args.episodes)
     diagnostics = []
     rows = []
+    text_guard_errors = []
+    text_guard_warnings = []
     for episode in episodes:
         project = (root / episode["project"]).resolve()
         config_path = project / "project.json"
@@ -72,6 +128,11 @@ def main():
             diagnostics.append({"episode": episode["id"], "code": "narration_missing", "project": str(project)})
             continue
         narration = load(narration_path)
+        guard = validate_narration_beats(narration.get("beats", []), normalize=False)
+        for err in guard.get("errors", []):
+            text_guard_errors.append({"episode": episode["id"], **err})
+        for warn in guard.get("warnings", []):
+            text_guard_warnings.append({"episode": episode["id"], **warn})
         receipt = project / "audio/narration_beats.json"
         receipt_data = load(receipt) if receipt.is_file() else {}
         by_id = {b["id"]: b for b in receipt_data.get("beats", [])}
@@ -112,16 +173,27 @@ def main():
                         }
                     )
                     start = index + len(phrase)
+    annotated_count = sum(1 for r in rows if r["tts_control_present"])
     out = {
         "schema": "medical_pronunciation_audit/v1",
         "status": "review_index_only",
         "episodes": len(episodes),
+        "summary": {
+            "total_targets": len(rows),
+            "annotated_targets": annotated_count,
+            "unannotated_targets": len(rows) - annotated_count,
+            "annotation_coverage_ratio": round(annotated_count / max(1, len(rows)), 4) if rows else 1.0,
+            "text_guard_errors": len(text_guard_errors),
+            "text_guard_warnings": len(text_guard_warnings),
+        },
         "targets": rows,
+        "text_guard_errors": text_guard_errors,
+        "text_guard_warnings": text_guard_warnings,
         "diagnostics": diagnostics,
         "confirmed_errors": [r for r in rows if r["audio_pronunciation_review"] in ("failed", "rejected")
                              or isinstance(r["audio_pronunciation_review"], dict) and
                              r["audio_pronunciation_review"].get("status") in ("failed", "rejected")],
-        "method": "语境规则 + 可选 ASR 定位；不把规则、ASR、响度或 TTS 输入成功当作发音通过",
+        "method": "语境规则 + 断句/文本门禁 + 可选 ASR 定位；不把规则、ASR、响度或 TTS 输入成功当作发音通过",
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n")

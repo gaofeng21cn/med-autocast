@@ -12,6 +12,7 @@ from workbench_config import (
 from media_backend import expand
 from audio_baseline import normalize
 from narration_splice import join
+from narration_text_guard import validate_narration_beats
 
 
 def digest(value):
@@ -172,6 +173,9 @@ def synthesize(
     language_override=None,
     author_profile_override=None,
     gap_seconds=0.26,
+    prompt_text_override=None,
+    prompt_wav_override=None,
+    skip_text_guard=False,
 ):
     root = Path(root).resolve()
     output = Path(output).resolve()
@@ -209,14 +213,26 @@ def synthesize(
     if spec["definition"] == "voxcpm_2":
         runtime = Path(locate(spec["root"]))
         model = Path(locate(spec["model_root"]))
+        rt_profile = dict(spec.get("runtime_profile", {}))
+        prompt_text_val = (
+            prompt_text_override
+            if prompt_text_override is not None
+            else voice.get("prompt_text")
+        )
+        prompt_wav_val = prompt_wav_override or voice.get("prompt_wav_path")
         settings.update(
             reference=locate(reference_override or voice["reference_audio"]),
             model_root=str(model),
             runtime_root=str(runtime),
             device=spec.get("device", "mps" if sys.platform == "darwin" else "cpu"),
-            runtime_profile=spec.get("runtime_profile", {}),
+            runtime_profile=rt_profile,
             pronunciation_control="voxcpm_native_pinyin_braces_with_required_listening",
         )
+        if prompt_text_val:
+            p_wav = locate(prompt_wav_val) if prompt_wav_val else settings["reference"]
+            settings["prompt_text"] = str(prompt_text_val).strip()
+            settings["prompt_wav_path"] = p_wav
+            settings["prompt_wav_sha256"] = sha256_file(Path(p_wav))
         settings["reference_sha256"] = sha256_file(Path(settings["reference"]))
         settings["model_config_sha256"] = sha256_file(model / "config.json")
         settings["worker_sha256"] = sha256_file(Path(__file__).with_name("voxcpm_worker.py"))
@@ -240,6 +256,11 @@ def synthesize(
         python = sys.executable
     else:
         raise ValueError("当前统一旁白入口仅支持已登记的 VoxCPM2 或 Edge；不会静默回退")
+    norm_enabled = bool((settings.get("runtime_profile") or {}).get("normalize", False))
+    text_guard = validate_narration_beats(rows, normalize=norm_enabled)
+    if text_guard["errors"] and not skip_text_guard:
+        details = "; ".join(f"{e.get('beat')}: [{e['code']}] {e['message']}" for e in text_guard["errors"][:5])
+        raise ValueError(f"旁白配音前置断句/文本门禁未通过（可用 narration_text_guard.py 检查）: {details}")
     jobs = []
     records = []
     for b in rows:
@@ -425,6 +446,7 @@ def synthesize(
         "beats": records,
         "generated": [b["id"] for b in jobs],
         "reused": [b["id"] for b in records if b["id"] not in [j["id"] for j in jobs]],
+        "text_guard": text_guard,
         "full_listening": "pending",
         "tone_consistency": "pending",
     }
@@ -475,8 +497,9 @@ def main():
     p.add_argument("--series")
     p.add_argument("--beat", action="append")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--skip-text-guard", action="store_true")
     a = p.parse_args()
-    r = synthesize(a.workspace, a.narration, a.output, a.series, a.beat, a.force)
+    r = synthesize(a.workspace, a.narration, a.output, a.series, a.beat, a.force, skip_text_guard=a.skip_text_guard)
     print(
         json.dumps(
             {k: r[k] for k in ["backend", "duration", "generated", "reused", "audio"]},

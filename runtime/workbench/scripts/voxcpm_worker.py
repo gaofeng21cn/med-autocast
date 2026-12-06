@@ -31,7 +31,7 @@ def main() -> None:
     import torch
     from voxcpm import VoxCPM
 
-    device = job.get("device") or ("mps" if torch.backends.mps.is_available() else "cpu")
+    device = job.get("device") or ("cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
     model = VoxCPM.from_pretrained(
         job["model_root"],
         load_denoiser=bool(runtime_profile.get("load_denoiser", False)),
@@ -39,28 +39,44 @@ def main() -> None:
         device=device,
     )
     reference = job["reference"]
+    prompt_text = (job.get("prompt_text") or "").strip()
+    prompt_wav = job.get("prompt_wav_path") or (reference if prompt_text else None)
     direction = job.get("direction", "Professional medical education narration, clear and composed.")
     seed = int(job.get("seed", 1601))
     settings = {
         "cfg_value": float(runtime_profile.get("cfg_value", 2.0)),
         "inference_timesteps": int(runtime_profile.get("inference_timesteps", 10)),
-        "max_len": 4096,
+        "max_len": int(runtime_profile.get("max_len", 4096)),
         "retry_badcase": bool(runtime_profile.get("retry_badcase", False)),
     }
+    if "retry_badcase_max_times" in runtime_profile:
+        settings["retry_badcase_max_times"] = int(runtime_profile["retry_badcase_max_times"])
+    if "retry_badcase_ratio_threshold" in runtime_profile:
+        settings["retry_badcase_ratio_threshold"] = float(runtime_profile["retry_badcase_ratio_threshold"])
 
     def sync() -> None:
-        if device.startswith("mps") and hasattr(torch, "mps") and torch.backends.mps.is_available():
+        if device.startswith("cuda") and torch.cuda.is_available():
+            torch.cuda.synchronize()
+        elif device.startswith("mps") and hasattr(torch, "mps") and torch.backends.mps.is_available():
             torch.mps.synchronize()
 
-    prompt_cache = model.tts_model.build_prompt_cache(reference_wav_path=reference)
+    if prompt_text and prompt_wav:
+        prompt_cache = model.tts_model.build_prompt_cache(
+            prompt_text=prompt_text,
+            prompt_wav_path=prompt_wav,
+            reference_wav_path=reference,
+        )
+    else:
+        prompt_cache = model.tts_model.build_prompt_cache(reference_wav_path=reference)
     sync()
     print(json.dumps({"status": "model_and_reference_ready", "reference_encodings": 1,
+                      "clone_mode": prompt_cache.get("mode", "reference"),
                       "seconds": round(time.perf_counter() - started, 3),
                       "device": device,
                       "mps_watermarks": {key: os.environ.get(f"PYTORCH_MPS_{key.upper()}_WATERMARK_RATIO")
                                          for key in ("low", "high")}}, ensure_ascii=False), flush=True)
 
-    # Reuse the MPS allocator across this batch; flushing it after each beat
+    # Reuse the accelerator memory allocator across this batch; flushing it after each beat
     # did not lower driver memory in the Mac profile and slowed short takes.
     for beat in job["beats"]:
         started = time.perf_counter()

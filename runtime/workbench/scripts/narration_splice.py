@@ -68,14 +68,38 @@ def leading_activity_frames(samples, rate: int, *, threshold_ratio: float = 0.03
     return 0
 
 
-def effective_gap_frames(gap_frames: int, next_activity_frames: int) -> int:
+def trailing_silence_frames(samples, rate: int, *, threshold_ratio: float = 0.03,
+                            window_ms: int = 5, consecutive_windows: int = 4) -> int:
+    """Locate trailing silence after the last stable speech activity without cutting samples."""
+    env = envelope(samples, rate, window_ms)
+    if not env:
+        return 0
+    peak = max(env)
+    if peak <= 0:
+        return 0
+    threshold = max(8.0, peak * threshold_ratio)
+    run = max(1, int(consecutive_windows))
+    step = max(1, int(rate * window_ms / 1000))
+    for index in range(len(env) - run, -1, -1):
+        if all(value > threshold for value in env[index:index + run]):
+            active_end = min(len(samples), (index + run) * step)
+            return max(0, len(samples) - active_end)
+    return 0
+
+
+def effective_gap_frames(
+    gap_frames: int,
+    next_activity_frames: int,
+    prev_trailing_silence_frames: int = 0,
+) -> int:
     """Return silence to insert before a complete next take.
 
-    The take's leading pre-roll is retained.  Subtracting that pre-roll from
-    the inserted silence keeps the *spoken* onset at the requested gap while
-    preserving every source sample.
+    Both the previous take's trailing silence and the next take's leading
+    pre-roll are preserved bit-for-bit. Subtracting both keeps the *audible*
+    pause near ``gap_frames`` without creating doubled dead-air pauses or
+    cutting any source samples.
     """
-    return max(0, int(gap_frames) - int(next_activity_frames))
+    return max(0, int(gap_frames) - int(next_activity_frames) - int(prev_trailing_silence_frames))
 
 
 def trim_bounds(samples, rate: int, *, head_keep_ms: int = 120, tail_keep_ms: int = 180,
@@ -164,9 +188,15 @@ def join(takes, out_path: Path, rate: int = 24000, gap_ms: int = 260,
         if not samples:
             raise ValueError(f"旁白声段解码为空，未输出拼接音轨: {path}")
         start, end = trim_bounds(samples, rate)
-        payloads.append((samples, start, end, leading_activity_frames(samples, rate)))
+        payloads.append((
+            samples,
+            start,
+            end,
+            leading_activity_frames(samples, rate),
+            trailing_silence_frames(samples, rate),
+        ))
 
-    speech_total = sum((end - start) for _, start, end, _ in payloads) / rate
+    speech_total = sum((end - start) for _, start, end, _, _ in payloads) / rate
     if total_seconds is not None:
         overhead = lead_ms / 1000.0 + tail_ms / 1000.0
         available = total_seconds - speech_total - overhead
@@ -182,26 +212,33 @@ def join(takes, out_path: Path, rate: int = 24000, gap_ms: int = 260,
     gap_frames = round(gap_ms * rate / 1000)
     tail_frames = round(tail_ms * rate / 1000)
     cursor_frames = lead_frames
-    for i, (path, (samples, start, end, activity)) in enumerate(zip(takes, payloads)):
+    for i, (path, (samples, start, end, activity, tail_sil)) in enumerate(zip(takes, payloads)):
         payload = samples[start:end]
         chunks.append((cursor_frames, payload))
         end_frame = cursor_frames + len(payload)
+        eff_gap_frames = (cursor_frames - (chunks[-2][0] + len(chunks[-2][1]))) if i else None
+        prev_tail_frames = payloads[i - 1][4] if i else 0
+        audible_gap_s = (
+            round((prev_tail_frames + eff_gap_frames + activity) / rate, 3)
+            if eff_gap_frames is not None
+            else None
+        )
         reports.append({**speech_report(path, rate, samples),
                         "placed_start_frame": cursor_frames,
                         "placed_end_frame": end_frame,
                         "leading_activity_frames": activity,
-                        "effective_gap_before_frames": (cursor_frames - (chunks[-2][0] + len(chunks[-2][1]))
-                                                         if i else None),
+                        "trailing_silence_frames": tail_sil,
+                        "trailing_silence_seconds": round(tail_sil / rate, 3),
+                        "effective_gap_before_frames": eff_gap_frames,
+                        "audible_gap_before_seconds": audible_gap_s,
                         "placed_at": round(cursor_frames / rate, 6),
                         "placed_end": round(end_frame / rate, 6)})
         cursor_frames = end_frame
         if i < len(takes) - 1:
-            # Preserve the whole next take, but move its file start earlier by
-            # its own pre-roll so the *spoken* onset lands after the intended
-            # pause.  This avoids the audible impression that the first words
-            # of a new segment were swallowed at the cut.
+            # Preserve the whole next take, subtracting both previous trailing silence
+            # and next leading pre-roll so the audible pause matches gap_frames.
             next_activity = payloads[i + 1][3]
-            cursor_frames += effective_gap_frames(gap_frames, next_activity)
+            cursor_frames += effective_gap_frames(gap_frames, next_activity, tail_sil)
     total = cursor_frames + tail_frames
     if total_seconds is not None:
         total = max(total, round(total_seconds * rate))

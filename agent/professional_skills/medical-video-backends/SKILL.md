@@ -69,4 +69,4 @@ metadata:
 
 批量合成前先用当前真实模型前端/词表执行首句及高风险词所在整段小样，保存 tts_text、model_text 和声线/情绪参数；同字异读按语境处理。实际听辨欠项保持 pending，不能拿注音标签或ASR同字批准发音。专用声线故障不静默改 Edge。明确拒用 take 不复用；只重配受影响段并检查接缝。方法与实际回读见[初版质量流程](../../../runtime/workbench/docs/28_初版质量与高效返修流程.md)。
 
-新旁白用随包统一入口，默认条理讲解；`<还|HAI2>` → `{hai2}`，英文 `<hello|HH AH0 L OW1>` → `{HH AH0 L OW1}`。同批参考音频只编码一次，保持 normalize=false；医学词、数字单位和缩写先按上下文定好读法，禁止全局按字替换。未听的原段与混音保持 pending。
+新旁白用随包统一入口，默认条理讲解；`<还|HAI2>` → `{hai2}`，英文 `<hello|HH AH0 L OW1>` → `{HH AH0 L OW1}`。同批参考音频只编码一次，保持 normalize=false；医学词、数字单位和缩写先按上下文定好读法，禁止全局按字替换。合成前由 `narration_text_guard.py` 自动阻断双标点、段尾悬空序号、半句强拆及裸数字/英文；拼接通过 `narration_splice.py` 双边静音对称补偿（零样本裁剪）收敛段间可闻停顿；对齐后用 `narration_text_guard.py --audit-project` 检出尾音幻觉与跨段语速/响度离群并拒用重配；未听的原段与混音保持 pending。

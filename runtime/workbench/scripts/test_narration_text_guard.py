@@ -128,7 +128,15 @@ class NarrationTextGuardTests(unittest.TestCase):
             (proj / "preproduction/narration.json").write_text(
                 json.dumps({
                     "beats": [
-                        {"id": "B01", "text": "非甾体抗炎药不能乱吃，盲吃还会筛出耐药菌。"},
+                        {
+                            "id": "B01",
+                            "text": "非甾体抗炎药不能乱吃，盲吃还会筛出耐药菌。",
+                        },
+                        {
+                            "id": "B02",
+                            "text": "大肠埃希菌和幽门螺杆菌都要用铋剂规范方案。",
+                            "tts_text": "大肠埃希<菌|JUN1>和幽门螺<杆菌|GAN3 JUN1>都要用<铋|BI4>剂规范方案。",
+                        },
                     ]
                 }, ensure_ascii=False),
                 encoding="utf-8",
@@ -148,8 +156,15 @@ class NarrationTextGuardTests(unittest.TestCase):
             phrases = {t["phrase"] for t in report["targets"]}
             self.assertIn("非甾体", phrases)
             self.assertIn("耐药菌", phrases)
+            self.assertIn("埃希菌", phrases)
+            self.assertIn("幽门螺杆菌", phrases)
+            self.assertIn("铋剂", phrases)
             self.assertIn("还", phrases)
-            self.assertEqual(report["summary"]["unannotated_targets"], len(report["targets"]))
+            b02_targets = [t for t in report["targets"] if t["beat"] == "B02" and t["phrase"] in {"埃希菌", "幽门螺杆菌", "铋剂"}]
+            self.assertEqual(len(b02_targets), 3)
+            self.assertTrue(all(t["tts_control_present"] for t in b02_targets))
+            b01_targets = [t for t in report["targets"] if t["beat"] == "B01"]
+            self.assertEqual(report["summary"]["unannotated_targets"], len(b01_targets))
 
     def test_acoustic_audit_detects_tail_hallucination_and_rate_jump(self):
         with tempfile.TemporaryDirectory() as tmp:

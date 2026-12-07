@@ -75,4 +75,4 @@ description: 保管、检索和策展医学代码动画的可复用纸件、环�
 ## 多风格检索隔离与 2.5 头身剪纸资产策展（2026-12-07）
 
 - **按 `--style` 检索不混用画风**：调用 `media_asset_library.py query` 时显式传 `--style papercut_theatre` 或 `--style paper_collage`；公共库未标 `style` 的历史水彩拼贴资产默认归入 `paper_collage`。
-- **新风格与双文件 `puppet_rig` 登记边界**：`dr_mie_papercut_desk_v1`、`dr_mie_papercut_fullbody_v1` 已按 `asset_bundle`（图集 PNG + `rig.json`）登记在私有作者库 `assets/authors/dr_mie/library/`（`public_export: false`）；无品牌公共剪纸构件（如 `airway_narrow_papercut_v1`、`airway_wide_papercut_v1`、`inhaler_papercut_v1`）登记在 `assets/paper-theatre/` 并同步至 `mac-media-assets`。
+- **新风格与双文件 `puppet_rig` 登记边界**：双文件 `puppet_rig` 骨架包（图集 PNG + `rig.json`）已按 `asset_bundle` 登记在私有作者库 `assets/authors/<author>/library/`（`public_export: false`），`animation_library.py` 复用 `asset_bundle` 时已自动向图片项透传 `human_scale` 并为非图 `.json` 件默认补齐 `medical: false, requires_alpha: false`；无品牌公共剪纸构件（如 `airway_narrow_papercut_v1`、`airway_wide_papercut_v1`、`inhaler_papercut_v1` 等）登记在 `assets/paper-theatre/` 并双向同步 `mac-media-assets`（开波前先 `pull` 并查询 `--style papercut_theatre`）。

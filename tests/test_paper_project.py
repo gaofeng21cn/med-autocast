@@ -758,3 +758,43 @@ class ProjectTests(unittest.TestCase):
             pp.resolve_project_output(proj, abs_out, self.root),
             abs_out.resolve(),
         )
+
+    def test_init_no_register_skips_workbench_mutation(self):
+        (self.root / "default.yaml").write_text(
+            "brand:\n  overlay_text: Default\n",
+            encoding="utf-8",
+        )
+        wb = self.root / "workbench.yaml"
+        initial_yaml = (
+            "schema: medical_video_workbench/v2\n"
+            "active_profiles:\n"
+            "  author: default.yaml\n"
+            "series:\n"
+            "  asthma_paper_theatre:\n"
+            "    title: 哮喘\n"
+        )
+        wb.write_text(initial_yaml, encoding="utf-8")
+        narration = self.root / "narration.json"
+        narration.write_text(
+            json.dumps({"beats": [{"id": "B01", "start": 0.0, "end": 4.0, "text": "测试句。"}]}),
+            encoding="utf-8",
+        )
+        proj = self.root / "work/sandbox_ep"
+        args = SimpleNamespace(
+            workspace=self.root,
+            project=proj,
+            series="asthma_paper_theatre",
+            episode="03_sandbox",
+            title="沙盒测试",
+            from_project=None,
+            narration=narration,
+            style_id=None,
+            renderer=None,
+            style_profile_ref=None,
+            no_register=True,
+        )
+        res = pp.initialize(args)
+        self.assertFalse(res["registered"])
+        self.assertEqual(wb.read_text(encoding="utf-8"), initial_yaml)
+        self.assertEqual(pp.read(proj / "project.json")["style_id"], "papercut_theatre")
+        self.assertEqual(pp.read(proj / "score.json")["style"]["styleId"], "papercut_theatre")

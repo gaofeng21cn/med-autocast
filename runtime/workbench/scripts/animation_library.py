@@ -395,6 +395,15 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
                                    'original_review': copy.deepcopy(record.get('review', {}))}}
     if asset and record.get('human_scale'):
         asset.setdefault('human_scale', copy.deepcopy(record['human_scale']))
+    if bundle:
+        for part in bundle:
+            part_path = str(part.get("path", ""))
+            if Path(part_path).suffix.lower() in IMAGE_SUFFIXES:
+                if record.get("human_scale"):
+                    part.setdefault("human_scale", copy.deepcopy(record["human_scale"]))
+            else:
+                part.setdefault("medical", False)
+                part.setdefault("requires_alpha", False)
     assets = bundle or ([asset] if asset else [])
     manifest_path = project / config.get("assets", "asset_manifest.json")
     manifest = read(manifest_path) if assets else None
@@ -446,6 +455,9 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
             "资产原件只用于当前画面中的普通纸件或人物；不是真实患者影像、诊断或作者医生，"
             "当前镜头仍需复核语义、尺度、接触和遮挡。",
         )
+        if Path(part["path"]).suffix.lower() not in IMAGE_SUFFIXES:
+            asset.setdefault("medical", False)
+            asset.setdefault("requires_alpha", False)
         if asset.get("medical"):
             asset["medical_review"] = {"status": "pending"}
         manifest["assets"].append(asset)

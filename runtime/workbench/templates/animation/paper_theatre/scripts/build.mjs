@@ -1,11 +1,13 @@
 import { build } from "esbuild";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 
-// The default entry stays the three-sample viewer. Any additional example is
-// built the same way so every published action sample runs the real runtime.
+// Always build src/main.ts; only build optional examples present in full kit workspace.
 const entries = [
   { name: "film", entry: "src/main.ts", outdir: "dist" },
-  { name: "action_gallery", entry: "examples/action_gallery/main.ts", outdir: "examples/action_gallery/dist" },
+  ...(existsSync("examples/action_gallery/main.ts")
+    ? [{ name: "action_gallery", entry: "examples/action_gallery/main.ts", outdir: "examples/action_gallery/dist" }]
+    : []),
 ];
 
 for (const { name, entry, outdir } of entries) {

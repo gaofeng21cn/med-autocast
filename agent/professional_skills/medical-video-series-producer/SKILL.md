@@ -127,4 +127,4 @@ H3按[调研策略](../../../runtime/workbench/docs/12_H3调研与制作策略.m
 
 - 新制作或返修批次统一采用 `paper_project.py revise --from-project <old> --refresh-kit` 同步模板 `src/kit/*.ts`；纯视觉或分镜说明更新时 `mix --reuse-from-project <old>` 自动唤醒脱水源工程并保 `audio_sha256` 零漂移；交付后及时执行 `project_lifecycle.py verify-rollback`、`paper_project.py seal --apply` 与 `project_lifecycle.py pin-delivery`。
 - 批次验收回看各集当前预览，检查换姿、人物承托和推镜时的标题裁切，按实际审过的版本统计。
-- 整季批产按「确定性脚手架与封存 → 轻量导演蓝图 → 系列互斥编码（单工程 `workbench.yaml` 单写者、`--output` 锚定单集目录）× 宿主机确定性并发渲染与机检 → 短生命周期视觉 QA（50 分制 `>= 40` 且单项 `>= 7`）」流水线收口，并在全员空闲后压回 `.flac` 复核存储清零；具体舞台与视觉规则参见[初稿动态表现与跨镜状态规范](../../../runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md#十一人物自然表演引擎稳健自然默认策略与初稿实战防线)。
+- 整季批产按「确定性脚手架与封存 → 轻量导演蓝图 → 系列互斥编码（单工程 `workbench.yaml` 单写者、`--output` 锚定单集目录；独立沙盒试验传 `--no-register` 免改 `workbench.yaml`）× 宿主机确定性并发渲染与机检（正式 QA 预览严禁传 `--clean`，必核 `primary_view === "final"`）→ 短生命周期视觉 QA（50 分制 `>= 40` 且单项 `>= 7`）」流水线收口；每波开拍前先同步并按 `--style papercut_theatre` 检索公共资产库，收尾执行 RSI L1–L4 沉淀并双向回哺工作台与智能体规范。具体舞台与视觉规则参见[初稿动态表现与跨镜状态规范](../../../runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md#十一人物自然表演引擎稳健自然默认策略与初稿实战防线)。

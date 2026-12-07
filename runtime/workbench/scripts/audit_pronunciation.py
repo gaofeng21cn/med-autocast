@@ -78,6 +78,15 @@ RISK_PATTERNS = {
     "黏膜": "NIAN2 MO2",
     "多年间": "DUO1 NIAN2 JIAN1",
     "应立即": "YING1 LI4 JI2",
+    "骨盆": "GU3 PEN2",
+    "骨松": "GU3 SONG1",
+    "骨质": "GU3 ZHI4",
+    "骨骼": "GU3 GE2",
+    "耻骨": "CHI3 GU3",
+    "便秘": "BIAN4 BI4",
+    "处方药": "CHU3 FANG1 YAO4",
+    "重度": "ZHONG4 DU4",
+    "加重": "JIA1 ZHONG4",
 }
 
 
@@ -111,7 +120,30 @@ TARGET_CHAR = {
     "静脉": "脉", "脉搏": "脉", "分泌": "泌", "泌尿": "泌", "剂量": "量",
     "测量": "量", "尽量": "量", "处理": "处", "处方": "处", "适应": "应",
     "反应": "应", "禁忌": "禁", "黏膜": "黏", "多年间": "间", "应立即": "应", "还": "还",
+    "骨盆": "骨", "骨松": "骨", "骨质": "骨", "骨骼": "骨", "耻骨": "骨",
+    "便秘": "秘", "处方药": "处", "重度": "重", "加重": "重",
 }
+
+
+def _annotation_conflicts_expected(phrase: str, expected: str, matched_annots: list[dict]) -> str | None:
+    """Detect when an explicit <word|PINYIN> uses an unambiguously wrong tone for TARGET_CHAR."""
+    exp_tokens = re.findall(r"[A-Z]+[1-5]", expected.upper())
+    tchar = TARGET_CHAR.get(phrase)
+    if not tchar or not exp_tokens or not matched_annots:
+        return None
+    if phrase == "还":
+        return None
+    expected_char_py = exp_tokens[phrase.index(tchar)] if phrase.index(tchar) < len(exp_tokens) else exp_tokens[-1]
+    for ann in matched_annots:
+        word = ann["text"]
+        tokens = ann["pronunciation"].upper().split()
+        if tchar not in word or not tokens:
+            continue
+        idx = word.index(tchar)
+        actual_py = tokens[idx] if idx < len(tokens) else tokens[-1]
+        if actual_py != expected_char_py:
+            return f"{phrase} 标注为 <{word}|{ann['pronunciation']}>，与预期 {expected} 冲突（实际读音为 {actual_py}）"
+    return None
 
 
 def main():
@@ -157,7 +189,22 @@ def main():
                     index = beat["text"].find(phrase, start)
                     if index < 0:
                         break
+                    ann_spans = annotation_spans(beat.get("tts_text", beat["text"]))
+                    matched_ann = [
+                        a for a in ann_spans
+                        if a["start"] <= index + phrase.index(TARGET_CHAR[phrase]) < a["end"]
+                    ]
+                    conflict = _annotation_conflicts_expected(phrase, expected, matched_ann)
+                    if conflict:
+                        diagnostics.append({
+                            "episode": episode["id"],
+                            "beat": beat["id"],
+                            "code": "conflicting_pinyin_annotation",
+                            "phrase": phrase,
+                            "message": conflict,
+                        })
                     audio = by_id.get(beat["id"], {})
+                    row_status = "conflict" if conflict else "review_target"
                     rows.append(
                         {
                             "episode": episode["id"],
@@ -165,25 +212,26 @@ def main():
                             "phrase": phrase,
                             "context": beat["text"],
                             "expected": expected,
-                            "tts_control_present": any(
-                                a["start"] <= index + phrase.index(TARGET_CHAR[phrase]) < a["end"]
-                                for a in annotation_spans(beat.get("tts_text", beat["text"]))),
-                            "requested_annotations": [a for a in annotation_spans(beat.get("tts_text", beat["text"]))
-                                if a["start"] <= index + phrase.index(TARGET_CHAR[phrase]) < a["end"]],
+                            "tts_control_present": bool(matched_ann) and not conflict,
+                            "requested_annotations": matched_ann,
                             "project": str(project),
                             "narration_sha256": sha256_file(narration_path),
                             "source_offset": index,
                             "model_text": audio.get("model_text"),
                             "audio": audio.get("audio"),
                             "audio_pronunciation_review": (
-                                "pending"
-                                if not audio
-                                else (load(Path(audio["audio"]).with_suffix(".json")).get("pronunciation_review", "pending")
-                                 if audio.get("audio") and Path(audio["audio"]).with_suffix(".json").is_file()
-                                 else "pending")
+                                "rejected"
+                                if conflict
+                                else (
+                                    "pending"
+                                    if not audio
+                                    else (load(Path(audio["audio"]).with_suffix(".json")).get("pronunciation_review", "pending")
+                                     if audio.get("audio") and Path(audio["audio"]).with_suffix(".json").is_file()
+                                     else "pending")
+                                )
                             ),
-                            "status": "review_target",
-                            "note": "AI/ASR 只定位；实际音频仍需正常速度听辨，ASR同字转写不能证明多音字读音",
+                            "status": row_status,
+                            "note": conflict or "AI/ASR 只定位；实际音频仍需正常速度听辨，ASR同字转写不能证明多音字读音",
                         }
                     )
                     start = index + len(phrase)

@@ -1,12 +1,16 @@
 {
   "style_id": "papercut_theatre",
-  "intent": "明快亲切、卡纸落桌质感与自然停顿节奏并重",
-  "preferred_voice_profile": "dr_mie_voice_v4_papercut_cartoon",
+  "intent": "明快亲切、卡纸落桌质感与自然稳态声线并重",
+  "preferred_voice_profile": "dr_mie_voice_v4_1_papercut_natural",
   "voice_recipe": {
     "definition": "voxcpm_2",
-    "cfg_value": 2.4,
-    "pitch_shift_ratio": 1.06,
-    "gap_seconds": 0.3,
+    "clone_mode": "ref_continuation_ultimate_cloning",
+    "reference_audio": "assets/authors/dr_mie/voice_reference_clean_10s.wav",
+    "cfg_value": 1.9,
+    "pitch_shift_ratio": 1.0,
+    "f0_guard": true,
+    "per_beat_loudness_leveled": true,
+    "gap_seconds": 0.28,
     "loudness_lufs": -16.0
   },
   "preferred_recorded_sources": [

@@ -215,6 +215,130 @@ class NarrationTextGuardTests(unittest.TestCase):
             self.assertIn("tail_hallucination_gap", codes)
             self.assertIn("inter_beat_pause_outlier", codes)
 
+    def test_blocks_bad_modifier_comma_wrong_pinyin_tone_and_extreme_clause(self):
+        beats_bad = [
+            {
+                "id": "B01",
+                "text": "那医院开的，盆底生物反馈神器？记住这句超长而且二十多字完全没有停顿的无标点长句测试一下吧。",
+                "tts_text": "那医院开的，盆底生物反馈神器？记住这句超长而且二十多字完全没有停顿的无标点长句测试一下吧。",
+            },
+            {
+                "id": "B02",
+                "text": "平时抽血复查也要看骨盆结果。",
+                "tts_text": "平时抽<血|XUE3>复查也要看<骨盆|GU1 PEN2>结果。",
+            },
+        ]
+        res = validate_narration_beats(beats_bad, normalize=False)
+        codes = {e["code"] for e in res["errors"]}
+        self.assertIn("bad_modifier_comma", codes)
+        self.assertIn("extreme_overlong_clause", codes)
+        self.assertIn("wrong_pinyin_tone", codes)
+
+        beats_ok = [
+            {"id": "B01", "text": "答案是肯定的，因为病毒每年都在变。"},
+            {"id": "B02", "text": "正发高烧或慢病急性发作的，等退烧稳定后再补种。"},
+            {"id": "B03", "text": "黄绿痰多是病毒性的，不必急着吃抗菌药。"},
+            {
+                "id": "B04",
+                "text": "平时抽血复查，也要看骨盆结果。",
+                "tts_text": "平时<抽血|CHOU1 XUE4>复查，也要看<骨盆|GU3 PEN2>结果。",
+            },
+        ]
+        res_ok = validate_narration_beats(beats_ok, normalize=False)
+        self.assertEqual(res_ok["errors"], [])
+
+    def test_acoustic_audit_detects_pitch_spike_and_beat_pitch_jump(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            s1 = _tone(1.2, freq=185.0)
+            s2 = _tone(1.2, freq=340.0)
+            t1 = proj / "audio/b1.wav"
+            t2 = proj / "audio/b2.wav"
+            _write_wav(t1, s1)
+            _write_wav(t2, s2)
+            full_wav = proj / "audio/narration-normalized.wav"
+            join([t1, t2], full_wav, gap_ms=260, lead_ms=100, tail_ms=100)
+            dur1 = len(s1) / RATE
+            start2 = 0.1 + dur1 + 0.26
+            rec_p = proj / "audio/narration_beats.json"
+            rec_p.write_text(json.dumps({
+                "audio": str(full_wav),
+                "beats": [
+                    {"id": "B01", "text": "第一句声音平稳。", "start": 0.1, "end": 0.1 + dur1},
+                    {"id": "B02", "text": "第二句突然尖飙。", "start": start2, "end": start2 + 1.2},
+                ],
+            }, ensure_ascii=False), encoding="utf-8")
+            rep = audit_narration_acoustics(rec_p)
+            codes = {f["code"] for f in rep["flags"]}
+            self.assertIn("pitch_spike_outlier", codes)
+            self.assertIn("beat_pitch_jump_outlier", codes)
+            self.assertGreater(rep["summary"]["f0_p98_max_hz"], 310.0)
+            self.assertGreater(rep["summary"]["f0_med_span_hz"], 100.0)
+
+    def test_f0_guard_scoring_and_prompt_text_isolation(self):
+        import voxcpm_worker as vw
+        import numpy as np
+
+        t = np.arange(24000) / 24000.0
+        good = vw.measure_waveform_f0((0.2 * np.sin(2 * np.pi * 190.0 * t)).astype(np.float32), 24000)
+        high = vw.measure_waveform_f0((0.2 * np.sin(2 * np.pi * 340.0 * t)).astype(np.float32), 24000)
+        limits = vw.resolve_f0_guard_limits(182.0, {})
+        self.assertEqual(vw.score_f0_guard(good, 186.0, limits)[0], 0.0)
+        penalty, reasons = vw.score_f0_guard(high, 186.0, limits)
+        self.assertGreater(penalty, 100.0)
+        self.assertTrue(reasons)
+        self.assertEqual(vw.build_target_text("正文", "cheerful", ""), "(cheerful)正文")
+        self.assertEqual(vw.build_target_text("正文", "cheerful", "参考全文。"), "正文")
+
+    def test_level_beat_and_protected_chinese_terms_in_timelines(self):
+        import audio_baseline as ab
+        from build_episode_timelines import split_units, wrap_caption
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "quiet.wav"
+            dst = Path(tmp) / "leveled.wav"
+            _write_wav(src, _tone(0.8, freq=200.0, amp=1600))
+            info = ab.level_beat(src, dst, target_lufs=-16.0)
+            self.assertTrue(info["leveled"])
+            with wave.open(str(dst), "rb") as w:
+                self.assertEqual(w.getnframes(), int(RATE * 0.8))
+
+        wrapped = wrap_caption("回家每天坚持自主盆底肌训练才是真正省钱管用的一线主力")
+        self.assertIn("\n", wrapped)
+        self.assertFalse(wrapped.splitlines()[0].endswith("才"))
+        wrapped2 = wrap_caption("怀孕时身体分泌松弛素让骨盆韧带微微变软为分娩开路")
+        self.assertIn("骨盆韧带", wrapped2)
+
+    def test_pronunciation_audit_flags_conflicting_xue3_and_missing_gu3pen2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            proj = ws / "productions/demo/01"
+            (proj / "preproduction").mkdir(parents=True)
+            (proj / "preproduction/narration.json").write_text(
+                json.dumps({
+                    "beats": [{
+                        "id": "B01",
+                        "text": "抽血查清再看骨盆恢复。",
+                        "tts_text": "抽<血|XUE3>查清再看骨盆恢复。",
+                    }]
+                }, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            (ws / "workbench.yaml").write_text(
+                "series:\n  demo:\n    episodes:\n      ep01:\n        project: productions/demo/01\n",
+                encoding="utf-8",
+            )
+            out_p = ws / "audit.json"
+            subprocess.run(
+                [sys.executable, str(ROOT / "audit_pronunciation.py"), "--workspace", str(ws), "--series", "demo", "--output", str(out_p)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            rep = json.loads(out_p.read_text(encoding="utf-8"))
+            self.assertTrue(any(d["code"] == "conflicting_pinyin_annotation" for d in rep["diagnostics"]))
+            self.assertTrue(any(t["phrase"] == "骨盆" for t in rep["targets"]))
+
 
 if __name__ == "__main__":
     unittest.main()

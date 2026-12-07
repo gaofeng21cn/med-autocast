@@ -10,7 +10,7 @@ from workbench_config import (
     select_audio_backend,
 )
 from media_backend import expand
-from audio_baseline import normalize
+from audio_baseline import is_audio_container, level_beat, normalize
 from narration_splice import join
 from narration_text_guard import validate_narration_beats
 
@@ -240,8 +240,21 @@ def synthesize(
         runtime = Path(locate(spec["root"]))
         model = Path(locate(spec["model_root"]))
         rt_profile = dict(spec.get("runtime_profile", {}))
-        if style_profile and "cfg_value" in style_profile:
-            rt_profile["cfg_value"] = float(style_profile["cfg_value"])
+        if style_profile:
+            for key in (
+                "cfg_value",
+                "inference_timesteps",
+                "f0_guard",
+                "f0_max_median_hz",
+                "f0_min_median_hz",
+                "f0_max_p98_hz",
+                "f0_max_beat_jump_semitones",
+                "f0_max_retries",
+            ):
+                if key in style_profile:
+                    rt_profile[key] = style_profile[key]
+        if "cfg_value" in rt_profile:
+            rt_profile["cfg_value"] = float(rt_profile["cfg_value"])
         pitch_shift_ratio = (
             float(style_profile.get("pitch_shift_ratio", 1.0))
             if style_profile
@@ -254,11 +267,24 @@ def synthesize(
         prompt_text_val = (
             prompt_text_override
             if prompt_text_override is not None
-            else voice.get("prompt_text")
+            else (
+                style_profile.get("prompt_text")
+                if style_profile and "prompt_text" in style_profile
+                else voice.get("prompt_text")
+            )
         )
-        prompt_wav_val = prompt_wav_override or voice.get("prompt_wav_path")
+        prompt_wav_val = (
+            prompt_wav_override
+            or (style_profile.get("prompt_wav_path") if style_profile else None)
+            or voice.get("prompt_wav_path")
+        )
+        ref_val = (
+            reference_override
+            or (style_profile.get("reference_audio") if style_profile else None)
+            or voice["reference_audio"]
+        )
         settings.update(
-            reference=locate(reference_override or voice["reference_audio"]),
+            reference=locate(ref_val),
             model_root=str(model),
             runtime_root=str(runtime),
             device=spec.get("device", "mps" if sys.platform == "darwin" else "cpu"),
@@ -338,6 +364,12 @@ def synthesize(
             "pronunciation_controls": controls,
             "control_status": "manual_review_required" if controls else "none",
         })
+    # Multiple episodes in one series may intentionally share a short spoken
+    # line.  Their cache key is therefore identical; generate that waveform
+    # once and let every record reference the same verified take.  Without this
+    # dedupe, two staging entries tried to move the same temporary file and the
+    # second move failed after the first one had already succeeded.
+    jobs = list({b["key"]: b for b in jobs}.values())
     if jobs:
         # Synthesize into a private staging directory; failed retries preserve successful takes.
         staging = tempfile.TemporaryDirectory(prefix="mac-takes-", dir=output)
@@ -445,26 +477,40 @@ def synthesize(
         if not path.is_file():
             raise ValueError(f"声段 {b['id']} 音频不存在，未替换当前整轨: {path}")
     with tempfile.TemporaryDirectory(prefix="mac-track-", dir=output) as tmp:
-        raw = Path(tmp) / "narration.wav"
-        splice_report = join(source_paths, raw, rate=rate,
+        tmp_dir = Path(tmp)
+        join_paths = []
+        level_infos = []
+        for idx, path in enumerate(source_paths):
+            if is_audio_container(path):
+                leveled_wav = tmp_dir / f"leveled_{idx:03d}.wav"
+                info = level_beat(path, leveled_wav)
+                join_paths.append(leveled_wav if info.get("leveled") else path)
+                level_infos.append(info)
+            else:
+                join_paths.append(path)
+                level_infos.append({"leveled": False, "reason": "non_audio_header", "gain_db": 0.0})
+        raw = tmp_dir / "narration.wav"
+        splice_report = join(join_paths, raw, rate=rate,
                              gap_ms=round(effective_gap * 1000),
                              lead_ms=320, tail_ms=700)
-        for b, row in zip(records, splice_report):
+        for b, row, orig_path, lvl in zip(records, splice_report, source_paths, level_infos):
             b["start"] = row["placed_at"]
             b["end"] = row["placed_end"]
             b["trimmed_head_seconds"] = row["trim_start"]
             b["trimmed_tail_seconds"] = round(row["duration"] - row["trim_end"], 3)
             b["source_sample_rate"] = row["source_sample_rate"]
-            b["source_sha256"] = sha256_file(Path(b["audio"]))
+            b["source_sha256"] = sha256_file(orig_path)
             row["id"] = b["id"]
+            row["file"] = orig_path.name
             row["source_sha256"] = b["source_sha256"]
+            row["loudness_gain_db"] = lvl.get("gain_db", 0.0)
             row["decoded_sample_rate"] = rate
             row["preserved_frames"] = row["placed_end_frame"] - row["placed_start_frame"]
         with wave.open(str(raw), "rb") as w:
             if w.getnchannels() != 1 or w.getframerate() != rate:
                 raise ValueError("旁白拼接输出不是 24 kHz 单声道 PCM")
             raw_duration = w.getnframes() / w.getframerate()
-        normalized = Path(tmp) / "narration-normalized.wav"
+        normalized = tmp_dir / "narration-normalized.wav"
         normalize(raw, normalized)
         with wave.open(str(normalized), "rb") as w:
             actual_duration = w.getnframes() / w.getframerate()
@@ -490,6 +536,7 @@ def synthesize(
     result["splice"] = {
         "schema": "narration_splice/v2",
         "policy": "resample_correctly_preserve_all_source_samples",
+        "per_beat_loudness_leveled": any(i.get("leveled") for i in level_infos),
         "gap_seconds": round(effective_gap, 6),
         "lead_seconds": 0.32,
         "tail_seconds": 0.7,

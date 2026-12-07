@@ -1026,7 +1026,7 @@ def _validate_papercut_item(raw, taxonomy, base, private_root):
             raise ValueError(f'{identifier} 的 bundle 需要带 part_id 和 source 的 parts 清单')
         item['parts'] = [{**part, 'source': source_path(part.get('source'))} for part in parts]
     elif mode == 'puppet_rig':
-        item['atlas_source'] = source_path(item.get('atlas_source'))
+        item['atlas_png'] = source_path(item.get('atlas_png') or item.get('atlas_source'))
         item['rig_json'] = source_path(item.get('rig_json'))
         if not isinstance(item.get('nominal_height_cm'), (int, float)) or item['nominal_height_cm'] <= 0:
             raise ValueError(f'{identifier} 的 puppet_rig 需要正数 nominal_height_cm')

@@ -250,7 +250,7 @@ def adopt(a):
         or score_style.get("styleId")
         or score_style.get("style_id")
         or visual.get("style_id")
-        or "paper_collage"
+        or "papercut_theatre"
     )
     renderer_id = getattr(a, "renderer", None) or score_style.get("renderer") or visual.get("renderer") or "canvas2d"
     style_profile_ref = (
@@ -405,7 +405,7 @@ def initialize(a):
         getattr(a, "style_id", None)
         or score_style.get("styleId")
         or visual.get("style_id")
-        or "paper_collage"
+        or "papercut_theatre"
     )
     applied_style_id = score_style.get("appliedStyleId") or score_style.get("applied_style_id")
     if not applied_style_id and selected_style_id == "paper_collage":
@@ -631,7 +631,13 @@ def narrate(a):
     if prior.is_file():
         save(p / "audio/previous-narration_beats.json", read(prior))
     result = synthesize(
-        a.workspace, p / c["narration"], p / "audio", c["series_id"], a.beat, a.force
+        a.workspace,
+        p / c["narration"],
+        p / "audio",
+        c["series_id"],
+        a.beat,
+        a.force,
+        style_id=project_style_selection(p, c)["style_id"],
     )
     if (p / "audio/mix-receipt.json").exists():
         save(p / "audio/needs-remix.json", {"reason": "narration_updated"})

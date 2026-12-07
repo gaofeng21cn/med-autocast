@@ -1,0 +1,1060 @@
+import type { ShotContext } from './types';
+import { phase } from './motion';
+
+const _ink = '#0a1917';
+const _teal = '#194d45';
+const _clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const _lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+
+function text(c: ShotContext, v: string, x: number, y: number, w = 250, size = 27, color = _ink) {
+  if (!c.clean) {
+    const bh = Math.max(54, Math.ceil(size * 1.45));
+    c.stage.label(v, { x: x - w / 2, y: y - bh / 2, w, h: bh }, {
+      size,
+      minSize: size,
+      maxLines: 1,
+      color,
+      weight: 800,
+      owner: '物件命名:' + v,
+    });
+  }
+}
+
+function stroke(c: ShotContext, pts: number[][], color = _ink, w = 4, p = 1) {
+  const g = c.stage.g;
+  g.save();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = color;
+  g.lineWidth = w;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  const n = (pts.length - 1) * _clamp01(p);
+  const j = Math.floor(n);
+  for (let i = 1; i <= j; i++) g.lineTo(pts[i][0], pts[i][1]);
+  if (j < pts.length - 1) {
+    const a = pts[j];
+    const b = pts[j + 1];
+    const u = n - j;
+    g.lineTo(_lerp(a[0], b[0], u), _lerp(a[1], b[1], u));
+  }
+  g.stroke();
+  g.restore();
+}
+
+function circle(c: ShotContext, x: number, y: number, r: number, color = _teal, outline = '') {
+  const g = c.stage.g;
+  g.save();
+  g.fillStyle = color;
+  g.shadowColor = 'rgba(49,38,20,.15)';
+  g.shadowBlur = 3;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+  if (outline) {
+    g.strokeStyle = outline;
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  g.restore();
+}
+
+function tick(c: ShotContext, x: number, y: number, p = 1) {
+  stroke(c, [[x - 13, y], [x - 2, y + 12], [x + 22, y - 18]], _teal, 5, p);
+}
+
+export function paperHash(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+export function roundRectPath(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rad, y);
+  g.lineTo(x + w - rad, y);
+  g.quadraticCurveTo(x + w, y, x + w, y + rad);
+  g.lineTo(x + w, y + h - rad);
+  g.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  g.lineTo(x + rad, y + h);
+  g.quadraticCurveTo(x, y + h, x, y + h - rad);
+  g.lineTo(x, y + rad);
+  g.quadraticCurveTo(x, y, x + rad, y);
+  g.closePath();
+}
+
+export function fillPaperGrain(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  seed: number,
+  count: number,
+  alpha = 0.075,
+) {
+  g.save();
+  for (let i = 0; i < count; i++) {
+    const gx = x + paperHash(seed + i * 3.1) * w;
+    const gy = y + paperHash(seed + i * 7.3) * h;
+    const gw = 0.8 + paperHash(seed + i * 11.7) * 2.6;
+    const gh = 0.6 + paperHash(seed + i * 5.9) * 0.8;
+    g.globalAlpha = alpha * (0.45 + paperHash(seed + i * 13.3) * 0.55);
+    g.fillStyle = i % 3 === 0 ? '#fffdf6' : '#7f694d';
+    g.fillRect(gx, gy, gw, gh);
+  }
+  g.restore();
+}
+
+export function drawWashiTape(
+  c: ShotContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rot: number,
+  _seed: number,
+  stripe = '#1f6356',
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.shadowColor = 'rgba(44,32,18,0.20)';
+  g.shadowBlur = 5;
+  g.shadowOffsetX = 1;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  const hw = w / 2;
+  const hh = h / 2;
+  const teeth = 5;
+  g.moveTo(-hw, -hh);
+  g.lineTo(hw, -hh);
+  for (let i = 1; i <= teeth; i++) {
+    const ty = -hh + (h * i) / teeth;
+    const tx = hw + (i % 2 === 1 ? 3.2 : -1.4);
+    g.lineTo(tx, ty);
+  }
+  g.lineTo(-hw, hh);
+  for (let i = teeth - 1; i >= 0; i--) {
+    const ty = -hh + (h * i) / teeth;
+    const tx = -hw - (i % 2 === 1 ? 3.2 : -1.4);
+    g.lineTo(tx, ty);
+  }
+  g.closePath();
+  g.fillStyle = 'rgba(237,221,182,0.90)';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.clip();
+  g.strokeStyle = stripe;
+  g.globalAlpha = 0.22;
+  g.lineWidth = 2.4;
+  for (let sx = -hw - 20; sx <= hw + 20; sx += 11) {
+    g.beginPath();
+    g.moveTo(sx, -hh - 4);
+    g.lineTo(sx + 10, hh + 4);
+    g.stroke();
+  }
+  g.globalAlpha = 0.35;
+  g.strokeStyle = 'rgba(255,252,242,0.7)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(-hw + 2, -hh + 1.5);
+  g.lineTo(hw - 2, -hh + 1.5);
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/**
+ * Shared top heading bar rendered outside camera(), clamped at x = 158 >= 146
+ * so it never collides with the top-left Dr.咩 badge (G11).
+ */
+export function drawPapercutHeading(c: ShotContext, title: string, owner = 'papercut_heading') {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.font = '700 24px "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",sans-serif';
+  const tw = g.measureText(title).width;
+  const bx = 158;
+  const by = 20;
+  const bw = Math.ceil(tw) + 70;
+  const bh = 48;
+  // Offset warm ochre cardstock backing tab
+  g.shadowColor = 'rgba(36,26,16,0.22)';
+  g.shadowBlur = 10;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 4;
+  roundRectPath(g, bx + 6, by + 5, bw, bh, 12);
+  g.fillStyle = '#d8b87a';
+  g.fill();
+  // Foreground teal-pine cardstock ribbon
+  roundRectPath(g, bx, by, bw, bh, 12);
+  g.fillStyle = '#185549';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#f5ebd4';
+  g.lineWidth = 1.8;
+  g.stroke();
+  // Small gold paper brad pin
+  g.beginPath();
+  g.arc(bx + 24, by + bh / 2, 5.5, 0, Math.PI * 2);
+  g.fillStyle = '#ebc270';
+  g.fill();
+  g.strokeStyle = '#fff8e6';
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+  c.stage.text(title, bx + 42, by + bh / 2 + 0.5, 24, '#fbf7ec', {
+    align: 'left',
+    weight: 700,
+    placement: 'screen',
+    owner,
+  });
+}
+
+/**
+ * Stacked 3-layer hand-cut cardstock sheet with dashed inner stitch, paper fibre,
+ * and optional washi tape corners. Registers stage.bounds for layout verification.
+ */
+export function drawStackedCard(
+  c: ShotContext,
+  w: number,
+  h: number,
+  name: string,
+  opts: {
+    backColor?: string;
+    midColor?: string;
+    faceColor?: string;
+    borderColor?: string;
+    radius?: number;
+    seed?: number;
+    tape?: boolean;
+    tapeStripeLeft?: string;
+    tapeStripeRight?: string;
+    drawCenterFold?: boolean;
+  } = {},
+) {
+  const g = c.stage.g;
+  const prevTrack = c.stage.tracking;
+  c.stage.tracking = false;
+  const r = opts.radius ?? 18;
+  const hw = w / 2;
+  const hh = h / 2;
+
+  g.save();
+  g.rotate(-0.020);
+  g.shadowColor = 'rgba(40,30,18,0.16)';
+  g.shadowBlur = 10;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 5;
+  roundRectPath(g, -hw - 2, -hh - 2, w + 4, h + 4, r);
+  g.fillStyle = opts.backColor ?? '#c7dbd0';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#f5efe0';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+
+  g.save();
+  g.rotate(0.012);
+  g.shadowColor = 'rgba(40,30,18,0.14)';
+  g.shadowBlur = 8;
+  g.shadowOffsetX = 1;
+  g.shadowOffsetY = 4;
+  roundRectPath(g, -hw, -hh, w, h, r);
+  g.fillStyle = opts.midColor ?? '#ecdab7';
+  g.fill();
+  g.restore();
+
+  g.save();
+  g.shadowColor = 'rgba(36,26,14,0.24)';
+  g.shadowBlur = 14;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 6;
+  roundRectPath(g, -hw, -hh, w, h, r);
+  g.fillStyle = opts.faceColor ?? '#fcf7ea';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = opts.borderColor ?? '#d6c8ad';
+  g.lineWidth = 2.5;
+  g.stroke();
+
+  roundRectPath(g, -hw + 12, -hh + 12, w - 24, h - 24, Math.max(8, r - 5));
+  g.setLineDash([7, 6]);
+  g.strokeStyle = 'rgba(176,158,128,0.45)';
+  g.lineWidth = 1.4;
+  g.stroke();
+  g.setLineDash([]);
+  fillPaperGrain(g, -hw + 8, -hh + 8, w - 16, h - 16, opts.seed ?? 419, 150, 0.05);
+
+  if (opts.drawCenterFold) {
+    const foldGrad = g.createLinearGradient(-16, 0, 16, 0);
+    foldGrad.addColorStop(0, 'rgba(140,122,94,0)');
+    foldGrad.addColorStop(0.5, 'rgba(120,100,72,0.15)');
+    foldGrad.addColorStop(1, 'rgba(255,252,244,0.35)');
+    g.fillStyle = foldGrad;
+    g.fillRect(-16, -hh + 12, 32, h - 24);
+  }
+  g.restore();
+
+  c.stage.tracking = prevTrack;
+  c.stage.bounds({ x: -hw, y: -hh, w, h, name });
+
+  if (opts.tape !== false) {
+    const tx = Math.max(70, hw * 0.68);
+    drawWashiTape(c, -tx, -hh + 2, 62, 19, -0.22, 17, opts.tapeStripeLeft ?? '#1f6356');
+    drawWashiTape(c, tx, -hh + 4, 62, 19, 0.19, 29, opts.tapeStripeRight ?? '#b85035');
+  }
+}
+
+/** Pin-free cardstock label pill (G12) with subtle layered paper backing. */
+export function drawPaperTag(
+  c: ShotContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  opts: {
+    fill?: string;
+    border?: string;
+    textColor?: string;
+    size?: number;
+    name?: string;
+  } = {},
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  const hw = w / 2;
+  const hh = h / 2;
+  g.save();
+  g.translate(x, y);
+  g.shadowColor = 'rgba(36,26,14,0.20)';
+  g.shadowBlur = 8;
+  g.shadowOffsetX = 1.5;
+  g.shadowOffsetY = 3.5;
+  roundRectPath(g, -hw + 3, -hh + 3, w, h, 12);
+  g.fillStyle = '#dec9a4';
+  g.fill();
+  roundRectPath(g, -hw, -hh, w, h, 12);
+  g.fillStyle = opts.fill ?? '#fcf7ea';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = opts.border ?? '#cbbba0';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+  c.stage.bounds({ x: x - hw, y: y - hh, w, h, name: opts.name ?? label });
+  text(c, label, x, y, w - 28, opts.size ?? 30, opts.textColor ?? '#132a25');
+}
+
+export function drawPapercutCheckBadge(c: ShotContext, x: number, y: number, p: number) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.shadowColor = 'rgba(28,44,36,0.22)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  g.arc(x, y, 15.5, 0, Math.PI * 2);
+  g.fillStyle = '#bfe2d2';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#1f6a58';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+  tick(c, x, y, p);
+}
+
+/** Crisp paper-backed pointer stroke with start dot (G07). */
+export function drawPapercutPointerLine(
+  c: ShotContext,
+  pts: number[][],
+  color: string,
+  p: number,
+  width = 5,
+) {
+  if (p <= 0.01) return;
+  stroke(c, pts, 'rgba(252,247,234,0.88)', width + 4, p);
+  stroke(c, pts, color, width, p);
+  if (p > 0.15) {
+    circle(c, pts[0][0], pts[0][1], 6, color, '#fcf7ea');
+  }
+}
+
+/**
+ * Procedural tabletop paper-theatre backdrops for S01..S03.
+ * Bottom y=566..720 always renders dark walnut wood cardstock (luminance < 80)
+ * so overlays.ts white 38px captions stay crisp and high-contrast.
+ */
+export function drawPapercutTableStage(
+  c: ShotContext,
+  variant: 'warm_desk' | 'blueprint_mat' | 'compare_board',
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+
+  // Warm cream/ochre upper craft studio surface
+  const bgGrad = g.createLinearGradient(0, -40, 1280, 580);
+  if (variant === 'warm_desk') {
+    bgGrad.addColorStop(0, '#f6efe0');
+    bgGrad.addColorStop(0.6, '#ece0c7');
+    bgGrad.addColorStop(1, '#dfd0b3');
+  } else if (variant === 'blueprint_mat') {
+    bgGrad.addColorStop(0, '#f2ede0');
+    bgGrad.addColorStop(0.55, '#e5e3d6');
+    bgGrad.addColorStop(1, '#d8d7c6');
+  } else {
+    bgGrad.addColorStop(0, '#f5eee0');
+    bgGrad.addColorStop(0.6, '#eae1cd');
+    bgGrad.addColorStop(1, '#ddd0b7');
+  }
+  g.fillStyle = bgGrad;
+  g.fillRect(-100, -60, 1480, 700);
+  fillPaperGrain(g, -60, -40, 1400, 620, 130 + variant.length * 17, 460, 0.06);
+
+  // Layered cutting mat / workbench board anchored above the walnut lip
+  g.save();
+  g.shadowColor = 'rgba(42,32,20,0.16)';
+  g.shadowBlur = 12;
+  g.shadowOffsetY = 4;
+  if (variant === 'warm_desk') {
+    roundRectPath(g, 56, 94, 1168, 456, 22);
+    g.fillStyle = '#d3dfd4';
+    g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = '#faf4e6';
+    g.lineWidth = 2.5;
+    g.stroke();
+    // Subtle craft mat corner brackets
+    g.strokeStyle = 'rgba(31,99,86,0.16)';
+    g.lineWidth = 2;
+    g.strokeRect(76, 114, 1128, 416);
+  } else if (variant === 'blueprint_mat') {
+    roundRectPath(g, 52, 94, 1176, 458, 20);
+    g.fillStyle = '#cbdbd2';
+    g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = '#f8f3e6';
+    g.lineWidth = 2.5;
+    g.stroke();
+    // Subtle precision paper-cut grid ticks
+    g.strokeStyle = 'rgba(28,82,72,0.08)';
+    g.lineWidth = 1.2;
+    for (let gx = 100; gx <= 1180; gx += 64) {
+      g.beginPath();
+      g.moveTo(gx, 110);
+      g.lineTo(gx, 536);
+      g.stroke();
+    }
+    for (let gy = 140; gy <= 520; gy += 64) {
+      g.beginPath();
+      g.moveTo(72, gy);
+      g.lineTo(1208, gy);
+      g.stroke();
+    }
+  } else {
+    // Compare stage mat: warm sage-linen double tray
+    roundRectPath(g, 48, 94, 1184, 458, 22);
+    g.fillStyle = '#ddd4bf';
+    g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = '#fbf6ea';
+    g.lineWidth = 2.5;
+    g.stroke();
+    roundRectPath(g, 66, 110, 1148, 426, 16);
+    g.fillStyle = '#cfdcd4';
+    g.fill();
+  }
+  g.restore();
+
+  // Bottom dark walnut cardstock desk apron (y=564..720) guaranteeing crisp white captions
+  g.save();
+  g.shadowColor = 'rgba(26,16,8,0.28)';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = -3;
+  g.fillStyle = '#b48659';
+  g.fillRect(-120, 558, 1520, 14);
+  g.restore();
+  g.fillStyle = '#f7e5c5';
+  g.fillRect(-120, 558, 1520, 2);
+
+  const apronGrad = g.createLinearGradient(0, 572, 0, 740);
+  apronGrad.addColorStop(0, '#63432b');
+  apronGrad.addColorStop(1, '#4c321e');
+  g.fillStyle = apronGrad;
+  g.fillRect(-120, 572, 1520, 180);
+  g.fillStyle = 'rgba(22,12,6,0.34)';
+  g.fillRect(-120, 572, 1520, 4);
+  fillPaperGrain(g, -60, 576, 1400, 150, 389, 220, 0.04);
+
+  // Subtle vignette
+  const vig = g.createRadialGradient(640, 320, 320, 640, 340, 840);
+  vig.addColorStop(0, 'rgba(62,48,28,0)');
+  vig.addColorStop(1, 'rgba(62,48,28,0.10)');
+  g.fillStyle = vig;
+  g.fillRect(-100, -60, 1480, 820);
+
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/**
+ * S04 close-up papercut clinic backdrop (retained from validated Pilot C).
+ */
+export function drawPapercutClinicBackdrop(c: ShotContext) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  const wallGrad = g.createLinearGradient(-80, -40, 1360, 540);
+  wallGrad.addColorStop(0, '#f7f1e3');
+  wallGrad.addColorStop(0.55, '#f1e7d2');
+  wallGrad.addColorStop(1, '#e7dac1');
+  g.fillStyle = wallGrad;
+  g.fillRect(-100, -60, 1480, 820);
+  fillPaperGrain(g, -60, -40, 1400, 560, 101, 420, 0.06);
+
+  // Soft sage wainscoting paper sheet
+  g.save();
+  g.shadowColor = 'rgba(44,34,22,0.12)';
+  g.shadowBlur = 8;
+  g.shadowOffsetY = -2;
+  g.fillStyle = '#d8e4dc';
+  g.fillRect(-100, 342, 1480, 210);
+  g.restore();
+  g.save();
+  g.strokeStyle = 'rgba(88,114,98,0.12)';
+  g.lineWidth = 1.5;
+  for (let wx = -40; wx <= 1320; wx += 76) {
+    g.beginPath();
+    g.moveTo(wx, 348);
+    g.lineTo(wx, 544);
+    g.stroke();
+  }
+  g.restore();
+  fillPaperGrain(g, -60, 348, 1400, 196, 207, 220, 0.055);
+
+  // Cream cardstock dado moulding strip
+  g.save();
+  g.shadowColor = 'rgba(42,32,20,0.20)';
+  g.shadowBlur = 6;
+  g.shadowOffsetY = 3;
+  g.fillStyle = '#fbf6eb';
+  g.fillRect(-100, 330, 1480, 15);
+  g.restore();
+  g.fillStyle = '#fffdf7';
+  g.fillRect(-100, 330, 1480, 2);
+
+  // Framed layered cardstock botanical relief on upper-right wall
+  g.save();
+  g.translate(1152, 206);
+  g.shadowColor = 'rgba(42,32,20,0.22)';
+  g.shadowBlur = 12;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 5;
+  roundRectPath(g, -76, -88, 152, 176, 10);
+  g.fillStyle = '#d7c29f';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#efe3cc';
+  g.lineWidth = 2;
+  g.stroke();
+  roundRectPath(g, -64, -76, 128, 152, 6);
+  g.fillStyle = '#f8f2e4';
+  g.fill();
+  roundRectPath(g, -52, -64, 104, 128, 4);
+  g.fillStyle = '#dfede6';
+  g.fill();
+  g.save();
+  g.clip();
+  g.shadowColor = 'rgba(60,46,20,0.18)';
+  g.shadowBlur = 4;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  g.arc(24, -28, 18, 0, Math.PI * 2);
+  g.fillStyle = '#e8be6c';
+  g.fill();
+  g.beginPath();
+  g.moveTo(-60, 26);
+  g.quadraticCurveTo(-8, -6, 58, 20);
+  g.lineTo(58, 72);
+  g.lineTo(-60, 72);
+  g.closePath();
+  g.fillStyle = '#9dbba9';
+  g.fill();
+  g.beginPath();
+  g.moveTo(-60, 42);
+  g.quadraticCurveTo(10, 16, 58, 38);
+  g.lineTo(58, 72);
+  g.lineTo(-60, 72);
+  g.closePath();
+  g.fillStyle = '#729985';
+  g.fill();
+  const leaves = [
+    { x: -16, y: 16, rot: -0.35, sc: 1.0 },
+    { x: 4, y: 6, rot: 0.05, sc: 1.12 },
+    { x: 22, y: 20, rot: 0.42, sc: 0.92 },
+  ];
+  for (const lf of leaves) {
+    g.save();
+    g.translate(lf.x, lf.y);
+    g.rotate(lf.rot);
+    g.scale(lf.sc, lf.sc);
+    g.beginPath();
+    g.moveTo(0, 22);
+    g.quadraticCurveTo(-13, 0, 0, -24);
+    g.quadraticCurveTo(13, 0, 0, 22);
+    g.closePath();
+    g.fillStyle = '#3c6b5a';
+    g.fill();
+    g.strokeStyle = 'rgba(255,250,235,0.45)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, 20);
+    g.lineTo(0, -14);
+    g.stroke();
+    g.restore();
+  }
+  g.restore();
+  g.restore();
+
+  const vig = g.createRadialGradient(640, 340, 290, 640, 360, 820);
+  vig.addColorStop(0, 'rgba(72,54,32,0)');
+  vig.addColorStop(1, 'rgba(72,54,32,0.10)');
+  g.fillStyle = vig;
+  g.fillRect(-100, -60, 1480, 820);
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+export function drawPapercutDesk(c: ShotContext, topY: number) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.save();
+  g.shadowColor = 'rgba(40,26,14,0.22)';
+  g.shadowBlur = 12;
+  g.shadowOffsetY = -3;
+  const topGrad = g.createLinearGradient(0, topY, 0, topY + 28);
+  topGrad.addColorStop(0, '#d4a575');
+  topGrad.addColorStop(1, '#be8e5d');
+  g.fillStyle = topGrad;
+  g.fillRect(-120, topY, 1520, 28);
+  g.restore();
+
+  g.save();
+  g.fillStyle = 'rgba(116,74,38,0.09)';
+  g.fillRect(60, topY + 7, 390, 3);
+  g.fillRect(540, topY + 14, 510, 3);
+  g.fillRect(920, topY + 6, 290, 2.5);
+  g.fillStyle = '#f8e7c7';
+  g.fillRect(-120, topY, 1520, 2.5);
+  g.restore();
+
+  g.save();
+  g.shadowColor = 'rgba(28,16,8,0.26)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 2;
+  g.fillStyle = '#966a44';
+  g.fillRect(-120, topY + 28, 1520, 18);
+  g.restore();
+  g.fillStyle = 'rgba(248,229,195,0.24)';
+  g.fillRect(-120, topY + 28, 1520, 1.5);
+
+  const panelGrad = g.createLinearGradient(0, topY + 46, 0, 765);
+  panelGrad.addColorStop(0, '#67462d');
+  panelGrad.addColorStop(1, '#523621');
+  g.fillStyle = panelGrad;
+  g.fillRect(-120, topY + 46, 1520, 765 - (topY + 46));
+  g.fillStyle = 'rgba(24,14,7,0.34)';
+  g.fillRect(-120, topY + 46, 1520, 4);
+  g.fillStyle = 'rgba(150,104,68,0.28)';
+  g.fillRect(42, topY + 64, 1196, 2);
+  fillPaperGrain(g, -60, topY + 48, 1400, 200, 309, 280, 0.045);
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/**
+ * S05 full-body eye-level clinic diorama room (G15: procedural warm wall + dado +
+ * papercut sunlit window + dark-transition oak floor at floorY=562 for crisp captions).
+ */
+export function drawPapercutClinicFullRoom(c: ShotContext, floorY = 562) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+
+  // Warm cream upper wall
+  const wallGrad = g.createLinearGradient(0, -40, 1280, floorY);
+  wallGrad.addColorStop(0, '#f7f1e3');
+  wallGrad.addColorStop(0.55, '#f0e5cf');
+  wallGrad.addColorStop(1, '#e6d8be');
+  g.fillStyle = wallGrad;
+  g.fillRect(-100, -60, 1480, floorY + 80);
+  fillPaperGrain(g, -60, -40, 1400, floorY, 501, 380, 0.055);
+
+  // Soft sage wainscoting
+  const wainscotTop = 344;
+  g.save();
+  g.shadowColor = 'rgba(44,34,22,0.10)';
+  g.shadowBlur = 7;
+  g.shadowOffsetY = -2;
+  g.fillStyle = '#d7e3db';
+  g.fillRect(-100, wainscotTop, 1480, floorY - wainscotTop);
+  g.restore();
+  g.strokeStyle = 'rgba(88,114,98,0.12)';
+  g.lineWidth = 1.5;
+  for (let wx = -40; wx <= 1320; wx += 74) {
+    g.beginPath();
+    g.moveTo(wx, wainscotTop + 8);
+    g.lineTo(wx, floorY - 14);
+    g.stroke();
+  }
+  fillPaperGrain(g, -60, wainscotTop, 1400, floorY - wainscotTop, 511, 200, 0.045);
+
+  // Cream dado rail + baseboard
+  g.save();
+  g.shadowColor = 'rgba(42,32,20,0.18)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 2;
+  g.fillStyle = '#fbf6eb';
+  g.fillRect(-100, wainscotTop - 12, 1480, 14);
+  g.fillStyle = '#eee4cf';
+  g.fillRect(-100, floorY - 18, 1480, 18);
+  g.restore();
+
+  // Sunlit papercut window on left wall (well behind Dr.咩, never near head or heading)
+  g.save();
+  g.translate(154, 210);
+  g.shadowColor = 'rgba(42,32,20,0.18)';
+  g.shadowBlur = 10;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 4;
+  roundRectPath(g, -82, -88, 164, 176, 12);
+  g.fillStyle = '#d4bd97';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#f6ecd8';
+  g.lineWidth = 2;
+  g.stroke();
+  roundRectPath(g, -70, -76, 140, 152, 7);
+  g.fillStyle = '#dcece8';
+  g.fill();
+  g.save();
+  g.clip();
+  // Cut-paper sun + soft rolling hills
+  g.beginPath();
+  g.arc(32, -32, 20, 0, Math.PI * 2);
+  g.fillStyle = '#f0cb78';
+  g.fill();
+  g.beginPath();
+  g.moveTo(-76, 30);
+  g.quadraticCurveTo(-10, -4, 76, 26);
+  g.lineTo(76, 82);
+  g.lineTo(-76, 82);
+  g.closePath();
+  g.fillStyle = '#9bbba9';
+  g.fill();
+  g.beginPath();
+  g.moveTo(-76, 48);
+  g.quadraticCurveTo(16, 22, 76, 46);
+  g.lineTo(76, 82);
+  g.lineTo(-76, 82);
+  g.closePath();
+  g.fillStyle = '#739b87';
+  g.fill();
+  g.restore();
+  // Window mullions
+  g.fillStyle = '#f6efe0';
+  g.fillRect(-4, -76, 8, 152);
+  g.fillRect(-70, -3, 140, 7);
+  // Sill shelf + tiny cut-paper plant
+  g.shadowColor = 'rgba(42,32,20,0.20)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 3;
+  roundRectPath(g, -92, 82, 184, 14, 4);
+  g.fillStyle = '#f8f0df';
+  g.fill();
+  g.shadowColor = 'transparent';
+  // Mini terracotta pot + 2 leaves
+  g.fillStyle = '#c86f4d';
+  g.beginPath();
+  g.moveTo(-54, 82);
+  g.lineTo(-34, 82);
+  g.lineTo(-38, 64);
+  g.lineTo(-50, 64);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#477a66';
+  g.beginPath();
+  g.ellipse(-49, 55, 6, 12, -0.35, 0, Math.PI * 2);
+  g.ellipse(-39, 55, 6, 12, 0.35, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  // Layered cardstock floor from floorY=562 down to 740, darkening smoothly below y=585
+  // for crisp white 38px captions (G10)
+  const floorGrad = g.createLinearGradient(0, floorY, 0, 725);
+  floorGrad.addColorStop(0, '#c39769');
+  floorGrad.addColorStop(0.16, '#8c633f');
+  floorGrad.addColorStop(0.32, '#5a3c25');
+  floorGrad.addColorStop(1, '#462e1c');
+  g.fillStyle = floorGrad;
+  g.fillRect(-120, floorY, 1520, 780 - floorY);
+  // Crisp highlight along wall-floor edge
+  g.fillStyle = '#ead7b5';
+  g.fillRect(-120, floorY, 1520, 2.5);
+  // Subtle wood plank seams
+  g.strokeStyle = 'rgba(34,20,10,0.24)';
+  g.lineWidth = 1.6;
+  for (const py of [floorY + 26, floorY + 62]) {
+    g.beginPath();
+    g.moveTo(-100, py);
+    g.lineTo(1380, py);
+    g.stroke();
+  }
+  fillPaperGrain(g, -60, floorY + 4, 1400, 160, 521, 220, 0.04);
+
+  const vig = g.createRadialGradient(640, 320, 310, 640, 340, 840);
+  vig.addColorStop(0, 'rgba(56,42,24,0)');
+  vig.addColorStop(1, 'rgba(56,42,24,0.11)');
+  g.fillStyle = vig;
+  g.fillRect(-100, -60, 1480, 820);
+
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/**
+ * Procedural standing papercut consultation table grounded cleanly on floorY=562 for S05.
+ */
+export function drawPapercutStandingDesk(
+  c: ShotContext,
+  cx: number,
+  topY: number,
+  w: number,
+  floorY = 562,
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  const hw = w / 2;
+  const x0 = cx - hw;
+  const legW = 24;
+  const legInset = 44;
+
+  g.save();
+  // Floor contact shadows under legs
+  g.fillStyle = 'rgba(30,20,10,0.34)';
+  g.beginPath();
+  g.ellipse(x0 + legInset + legW / 2, floorY + 2, 26, 7, 0, 0, Math.PI * 2);
+  g.ellipse(cx + hw - legInset - legW / 2, floorY + 2, 26, 7, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // Rear inner legs
+  g.fillStyle = '#755033';
+  roundRectPath(g, x0 + legInset + 22, topY + 22, 16, floorY - (topY + 24), 4);
+  g.fill();
+  roundRectPath(g, cx + hw - legInset - 38, topY + 22, 16, floorY - (topY + 24), 4);
+  g.fill();
+
+  // Front cardstock legs
+  g.shadowColor = 'rgba(32,20,10,0.24)';
+  g.shadowBlur = 7;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 3;
+  g.fillStyle = '#9c6f47';
+  roundRectPath(g, x0 + legInset, topY + 18, legW, floorY - (topY + 18), 5);
+  g.fill();
+  roundRectPath(g, cx + hw - legInset - legW, topY + 18, legW, floorY - (topY + 18), 5);
+  g.fill();
+  g.shadowColor = 'transparent';
+
+  // Apron beam
+  g.fillStyle = '#8e623d';
+  roundRectPath(g, x0 + 22, topY + 18, w - 44, 24, 5);
+  g.fill();
+
+  // Main wooden cardstock tabletop
+  g.shadowColor = 'rgba(32,20,10,0.25)';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 5;
+  const topGrad = g.createLinearGradient(0, topY, 0, topY + 22);
+  topGrad.addColorStop(0, '#d7a879');
+  topGrad.addColorStop(1, '#bc8b5a');
+  roundRectPath(g, x0, topY, w, 22, 7);
+  g.fillStyle = topGrad;
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#f6e4c1';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+
+  c.stage.tracking = prev;
+  c.stage.bounds({ x: x0, y: topY, w, h: floorY - topY, name: '立体剪纸问诊桌' });
+}
+
+export function drawSimpleLine(
+  c: ShotContext,
+  pts: number[][],
+  color: string,
+  w: number,
+  p: number,
+) {
+  stroke(c, pts, color, w, phase(p, 0, 1));
+}
+
+/**
+ * Procedural multi-layer cardstock controller inhaler (warm coral-terracotta + cream)
+ * + folded tabletop plan sheet for S05, giving tangible "controller vs reliever" contrast.
+ */
+export function drawPapercutCoralInhaler(
+  c: ShotContext,
+  x: number,
+  deskTopY: number,
+  scale = 1,
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+
+  // Solid tabletop contact shadow directly under base
+  g.save();
+  g.fillStyle = 'rgba(34,20,10,0.36)';
+  g.beginPath();
+  g.ellipse(x + 2 * scale, deskTopY - 1, 34 * scale, 7 * scale, 0, 0, Math.PI * 2);
+  g.fill();
+
+  g.translate(x, deskTopY);
+  g.scale(scale, scale);
+
+  // Canister top (champagne-gold & warm grey metallic cap cardstock)
+  g.save();
+  g.shadowColor = 'rgba(32,20,10,0.20)';
+  g.shadowBlur = 4;
+  g.shadowOffsetX = 1;
+  g.shadowOffsetY = 2;
+  roundRectPath(g, -4, -90, 22, 24, 5);
+  g.fillStyle = '#e7c47a';
+  g.fill();
+  g.fillStyle = '#f3ebd8';
+  g.fillRect(-4, -90, 22, 6);
+  g.restore();
+
+  // Main upright L-shaped coral-brick cardstock body
+  g.save();
+  g.shadowColor = 'rgba(32,20,10,0.24)';
+  g.shadowBlur = 6;
+  g.shadowOffsetX = 1.5;
+  g.shadowOffsetY = 3;
+  g.beginPath();
+  g.moveTo(-8, -68);
+  g.lineTo(22, -68);
+  g.quadraticCurveTo(28, -68, 28, -60);
+  g.lineTo(28, -6);
+  g.quadraticCurveTo(28, 0, 20, 0);
+  g.lineTo(-28, 0);
+  g.quadraticCurveTo(-34, 0, -34, -6);
+  g.lineTo(-34, -22);
+  g.quadraticCurveTo(-34, -28, -26, -28);
+  g.lineTo(-10, -28);
+  g.lineTo(-10, -62);
+  g.quadraticCurveTo(-10, -68, -8, -68);
+  g.closePath();
+  g.fillStyle = '#c8513c';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#f9eee2';
+  g.lineWidth = 1.6;
+  g.stroke();
+
+  // Lighter coral-peach front highlight cardstock strip
+  roundRectPath(g, -5, -62, 16, 48, 4);
+  g.fillStyle = '#de6d56';
+  g.fill();
+
+  // Cream white mouthpiece cuff on left
+  roundRectPath(g, -35, -26, 15, 22, 4);
+  g.fillStyle = '#f5eee0';
+  g.fill();
+  g.strokeStyle = '#dfd1b6';
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.restore();
+
+  g.restore();
+  c.stage.tracking = prev;
+  c.stage.bounds({
+    x: x - 35 * scale,
+    y: deskTopY - 90 * scale,
+    w: 64 * scale,
+    h: 90 * scale,
+    name: '珊瑚红控制型吸入器',
+  });
+}
+
+/**
+ * Perspective-flattened folded plan sheet resting cleanly on the tabletop surface.
+ */
+export function drawDeskPlanSheet(c: ShotContext, x: number, deskTopY: number) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+
+  g.save();
+  g.translate(x, deskTopY - 6);
+  g.scale(1, 0.44);
+  g.rotate(-0.08);
+  g.shadowColor = 'rgba(34,20,10,0.34)';
+  g.shadowBlur = 8;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 6;
+  roundRectPath(g, -74, -36, 148, 72, 6);
+  g.fillStyle = '#f8f2e2';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#d3c2a4';
+  g.lineWidth = 2.4;
+  g.stroke();
+  g.fillStyle = 'rgba(130,112,84,0.16)';
+  g.fillRect(-1, -34, 2, 68);
+  roundRectPath(g, -58, -18, 44, 10, 3);
+  g.fillStyle = '#1c6356';
+  g.fill();
+  roundRectPath(g, -58, 4, 44, 10, 3);
+  g.fillStyle = '#c8513c';
+  g.fill();
+  g.fillStyle = '#b4a58a';
+  g.fillRect(14, -18, 44, 6);
+  g.fillRect(14, -4, 38, 6);
+  g.fillRect(14, 10, 42, 6);
+  g.restore();
+
+  c.stage.tracking = prev;
+}

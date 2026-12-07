@@ -2,7 +2,7 @@
   "surface_kind": "medical_video_animation_style_registry",
   "version": "medical-video-animation-style-registry.v1",
   "owner": "med-autocast",
-  "default_style_id": "paper_collage",
+  "default_style_id": "papercut_theatre",
   "selection_policy": {
     "user_may_choose_style_id": true,
     "style_selection_is_advisory": true,
@@ -48,16 +48,12 @@
     },
     {
       "renderer_id": "remotion_dom",
-      "status": "active",
-      "adapter_status": "implemented",
+      "status": "planned",
+      "adapter_status": "planned",
       "native_seek_api": "frames",
-      "shared_seek_bridge": "secondsToFrame / installRemotionSeekBridge + remotion_seek_host",
+      "shared_seek_bridge": "window.__seek(t_seconds)-to-frame adapter required",
       "purpose": "React/DOM 排版、复杂字幕和可复用 composition",
-      "entry_refs": [
-        "runtime/workbench/templates/animation/paper_theatre/src/remotion/",
-        "runtime/workbench/scripts/render_local_animation.mjs",
-        "runtime/workbench/scripts/remotion_seek_host/"
-      ]
+      "entry_refs": ["https://www.remotion.dev/docs/"]
     },
     {
       "renderer_id": "webgl_three",
@@ -70,6 +66,20 @@
     }
   ],
   "styles": [
+    {
+      "style_id": "papercut_theatre",
+      "label": "2.5-head layered cardstock papercut theatre",
+      "maturity": "default",
+      "default_renderer": "canvas2d",
+      "compatible_renderers": ["canvas2d"],
+      "asset_requirements": ["transparent_cutouts", "puppet_rig_atlas_and_json", "layered_cardstock_stage", "contact_shadows"],
+      "motion_vocabulary": ["land_card", "puppet_beat_2state", "bent_elbow_point", "stop_motion_12fps", "pointer_trace", "settle_hold"],
+      "qa_focus": ["cardstock_layer_depth", "2_5_head_proportion", "joint_seam_continuity", "subtitle_dark_band_clearance", "mobile_360_bold_sans"],
+      "medical_risk": "medium",
+      "style_bible_ref": "runtime/workbench/templates/animation/styles/papercut_theatre/STYLE.md",
+      "sound_palette_ref": "runtime/workbench/templates/animation/styles/papercut_theatre/sound_palette.json",
+      "implementation": {"status": "implemented_episode_verified", "renderer": "canvas2d", "sample_ref": "runtime/workbench/templates/animation/paper_theatre/", "does_not_qualify_medical_production": false}
+    },
     {
       "style_id": "paper_collage",
       "label": "Hand-drawn paper collage",

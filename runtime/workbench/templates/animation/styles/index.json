@@ -1,8 +1,16 @@
 {
   "kind": "mac_style_bibles",
   "version": "1.0.0",
-  "default_style_id": "paper_collage",
+  "default_style_id": "papercut_theatre",
   "profiles": [
+    {
+      "style_id": "papercut_theatre",
+      "label": "2.5头身立体剪纸剧场",
+      "style_ref": "papercut_theatre/STYLE.md",
+      "sample": "paper_theatre/src/kit/papercutStage.ts",
+      "implementation": "canvas2d_papercut_theatre",
+      "medical_qualified": false
+    },
     {
       "style_id": "paper_collage",
       "label": "手绘纸拼贴",

@@ -356,7 +356,7 @@ def build_plan(
             raise ValueError("Edge 时间轴需显式提供 manifest.audio_source 或 --audio-source，不能猜测其他后端的文件名")
         audio_source = "audio/local_voice/narration-normalized.wav"
     visual_format = author["visual_format"]
-    style_id = visual_format.get("style_id") or "paper_collage"
+    style_id = visual_format.get("style_id") or "papercut_theatre"
     renderer_id = visual_format.get("renderer") or ("canvas2d" if javascript_primary else "backend_default")
     style_profile_ref = visual_format.get(
         "style_profile_ref", "templates/animation/animation_style_registry.json"
@@ -434,7 +434,7 @@ def main() -> None:
     parser.add_argument("--audio-backend")
     parser.add_argument("--audio-source", help="实际音频路径，相对单集目录；批量时各集采用相同相对路径")
     parser.add_argument("--style-id", help="可选动画风格 ID；缺省读取作者档案")
-    parser.add_argument("--renderer", help="可选渲染器 ID；缺省读取作者档案或 paper_collage 默认值")
+    parser.add_argument("--renderer", help="可选渲染器 ID；缺省读取作者档案或 papercut_theatre 默认值")
     parser.add_argument("--style-profile-ref", help="可选风格注册表引用")
     args = parser.parse_args()
     args.production_root = production_root_for(args.series, args.production_root)

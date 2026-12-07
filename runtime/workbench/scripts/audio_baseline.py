@@ -5,9 +5,22 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 import statistics
 import subprocess
 from pathlib import Path
+
+
+AUDIO_HEADERS = (b"RIFF", b"fLaC", b"OggS")
+
+
+def is_audio_container(path: Path) -> bool:
+    """Return True when file starts with a recognized audio container signature."""
+    try:
+        with path.open("rb") as handle:
+            return handle.read(4) in AUDIO_HEADERS
+    except OSError:
+        return False
 
 
 def measure(path: Path, start=None, end=None) -> dict:
@@ -18,6 +31,63 @@ def measure(path: Path, start=None, end=None) -> dict:
     result = subprocess.run(command, capture_output=True, text=True, check=True)
     data, _ = json.JSONDecoder().raw_decode(result.stderr[result.stderr.rfind("{"):])
     return {key: float(data[key]) for key in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+
+
+def level_beat(
+    source: Path,
+    output: Path,
+    *,
+    target_lufs: float = -16.0,
+    max_gain_db: float = 6.0,
+    max_tp: float = -1.2,
+    tolerance_db: float = 0.35,
+) -> dict:
+    """Apply pure linear gain leveling so beats share uniform loudness without altering timing or compression."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if not is_audio_container(source):
+        if source.resolve() != output.resolve():
+            shutil.copy2(source, output)
+        return {"leveled": False, "reason": "non_audio_header", "gain_db": 0.0}
+    values = measure(source)
+    if not (math.isfinite(values["input_i"]) and math.isfinite(values["input_tp"])):
+        if source.resolve() != output.resolve():
+            shutil.copy2(source, output)
+        return {"leveled": False, "reason": "unmeasurable", "gain_db": 0.0}
+    gain_db = max(-max_gain_db, min(max_gain_db, target_lufs - values["input_i"]))
+    headroom = max_tp - values["input_tp"]
+    if gain_db > headroom:
+        gain_db = headroom
+    if abs(gain_db) < tolerance_db:
+        if source.resolve() != output.resolve():
+            shutil.copy2(source, output)
+        return {
+            "leveled": False,
+            "reason": "within_tolerance",
+            "input_i": values["input_i"],
+            "gain_db": 0.0,
+        }
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-i",
+            str(source),
+            "-af",
+            f"volume={gain_db:.4f}dB",
+            "-c:a",
+            "pcm_s16le",
+            str(output),
+        ],
+        check=True,
+    )
+    return {
+        "leveled": True,
+        "input_i": values["input_i"],
+        "input_tp": values["input_tp"],
+        "gain_db": round(gain_db, 3),
+    }
 
 
 def normalize(source: Path, output: Path) -> dict:

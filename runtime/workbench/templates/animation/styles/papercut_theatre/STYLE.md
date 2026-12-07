@@ -1,6 +1,6 @@
 # 2.5 头身立体剪纸剧场（papercut_theatre）
 
-面向中文医学科普的升级默认视觉与演播风格。与旧版手绘水彩拼贴（`paper_collage`）的核心差异在于：用**干净立体硬卡纸层次 + 2.5 头身 Q 版分层关节偶 + V4 卡通配音**取代碎裂水彩晕染与整张静态人物图。存量 `paper_collage` 作品保持兼容不动，新建剧集与 Med Auto Cast 默认采用本风格。
+面向中文医学科普的升级默认视觉与演播风格。与旧版手绘水彩拼贴（`paper_collage`）的核心差异在于：用**干净立体硬卡纸层次 + 2.5 头身 Q 版分层关节偶 + V4.1 自然稳态配音**取代碎裂水彩晕染与整张静态人物图。存量 `paper_collage` 作品保持兼容不动，新建剧集与 Med Auto Cast 默认采用本风格。
 
 ## 1. 材质、色彩与舞台物理层级
 
@@ -20,8 +20,9 @@
   - **平视实体桌面道具与立牌**：道具对照（如双色吸入器）彻底撤除墙面圆形贴盘与外层白框，直接将道具与多层厚度剪纸立体文字/问号落于温润木桌面并补接触影；新增桌面折页/小立牌严禁悬空贴墙或被平铺折页压挡底座，须置于裸露桌面并用深色梯形底座+右后方 A 字支架折翼+桌面斜投影坐实。
   - **节奏与小屏字号**：并列/双错落反例卡首帧即双双入场消除右下大片空等；次级胶囊与桌签字号统一 `>= 29–31px`（@1280x720）确保 360px 清晰；终检必须运行非 `--clean` 预览（`primary_view === "final"`）并满足 50 分制 `>= 40/50`、单项 `>= 7/10`、零硬伤。
 
-## 3. 360px 移动端排版与 V4 同声线规范
+## 3. 360px 移动端排版与 V4.1 自然稳态声线规范
 
 - **顶栏与字号**：屏幕左上角固定 `Dr.咩` 徽章，顶栏胶囊标题（`drawPapercutHeading`）严格从 `x = 158 >= 146` 起排；卡片正文用粗体无衬线（`PingFang SC` / `Hiragino Sans GB`）配高不透明柔白卡片，否定语义明确写作「不等于」而不用 `≠`。
-- **配音基线**：默认绑定作者档案 `voice.style_profiles.papercut_theatre`（VoxCPM2 V2 英文动画导演指令 + `cfg_value: 2.4` + `pitch_shift_ratio: 1.06` 轻亮化 + 句间 `gap_seconds: 0.30` + `-16 LUFS` 归一化，混音叠加轻柔科普配乐）。
+- **中文分词字幕折行**：前端 `overlays.ts` 与后端 `build_episode_timelines.py` 统一保护医学双/多字词与关键虚词（`骨盆`、`骨盆韧带`、`才是`、`免疫球蛋白`、`抗组胺药`、`维生素D`），禁止在词内部或单个“才/的/不”后硬拆换行。
+- **配音基线（V4.1 Ultimate Cloning）**：默认绑定作者档案 `voice.style_profiles.papercut_theatre`（`10.9s` 纯净中文干声 `voice_reference_clean_10s.wav` + `prompt_text` 续写锁音区、`cfg_value: 1.9`、`pitch_shift_ratio: 1.0` 禁用 `asetrate` 共振峰失真、开启 `f0_guard` 尖音自动重抽 + 逐段响度均衡、句间 `gap_seconds: 0.28` + `-16 LUFS` 归一化，混音叠加轻柔科普配乐）。
 - **参考模块与审看边界**：舞台与角色驱动原语沉淀在 `templates/animation/paper_theatre/src/kit/{papercutStage.ts, puppetRig.ts}`；通用组件通过测试和构图验收，每集具体医疗语义与人工终审（`full_listening`、`pronunciation_review`、`clinical_review`）仍独立按集把关。

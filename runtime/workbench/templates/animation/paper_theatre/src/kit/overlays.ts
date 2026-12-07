@@ -32,32 +32,102 @@ export function imprint(s: Stage, brand: Brand, x: number, y: number) {
     s.text(brand.text, 0, -1, 20, brand.paper);
   });
 }
-function pickBalancedSplit(
-  g: CanvasRenderingContext2D,
-  chars: string[],
-  maxW: number,
-  requirePunct: boolean,
-): string[] | null {
-  const punct = /^[。？！；，、：,.!?;:]$/;
-  let bestSplit = -1;
-  let bestDiff = Infinity;
-  for (let i = 1; i < chars.length; i++) {
-    if (requirePunct && !punct.test(chars[i - 1])) continue;
-    if (!requirePunct && punct.test(chars[i])) continue;
-    const left = chars.slice(0, i).join("");
-    const right = chars.slice(i).join("");
-    if (!right) continue;
-    const lw = g.measureText(left).width;
-    const rw = g.measureText(right).width;
-    if (lw <= maxW && rw <= maxW) {
-      const diff = Math.abs(lw - rw);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestSplit = i;
-      }
+const HANGING_END = new Set(["的", "了", "和", "与", "或", "在", "把", "让", "是", "并", "仍", "才", "不", "很", "更", "就", "得", "地", "被", "给"]);
+const HANGING_START = new Set(["的", "了", "着", "过", "吗", "呢", "啊", "呀", "而"]);
+const PROTECTED_ZH_TERMS = [
+  "骨盆韧带", "耻骨联合", "盆底肌", "骨盆", "盆底", "耻骨", "维生素D", "维生素",
+  "免疫球蛋白", "抗组胺药", "肾上腺素", "处方药", "才是", "不是", "还是", "也是", "就是",
+];
+
+export function wordBoundaries(raw: string): Set<number> {
+  const bounds = new Set<number>();
+  const Seg = typeof Intl !== "undefined" ? (Intl as any).Segmenter : undefined;
+  if (typeof Seg === "function") {
+    const seg = new Seg("zh-CN", { granularity: "word" });
+    for (const part of seg.segment(raw)) {
+      if (part.index > 0) bounds.add(part.index);
+    }
+  } else {
+    for (let i = 1; i < raw.length; i++) bounds.add(i);
+  }
+  // Keep ASCII/numeric tokens and critical medical terms intact even across segmenter boundaries
+  for (const m of raw.matchAll(/[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*/g)) {
+    const st = m.index ?? 0;
+    const en = st + m[0].length;
+    for (let pos = st + 1; pos < en; pos++) bounds.delete(pos);
+  }
+  for (const term of PROTECTED_ZH_TERMS) {
+    let idx = raw.indexOf(term);
+    while (idx >= 0) {
+      for (let pos = idx + 1; pos < idx + term.length; pos++) bounds.delete(pos);
+      idx = raw.indexOf(term, idx + 1);
     }
   }
-  return bestSplit > 0 ? [chars.slice(0, bestSplit).join(""), chars.slice(bestSplit).join("")] : null;
+  return bounds;
+}
+
+export function splitBalancedLines(
+  raw: string,
+  measureWidth: (text: string) => number,
+  targetW: number,
+  hardMaxW: number,
+): string[] {
+  if (!raw || measureWidth(raw) <= targetW) return [raw];
+  const chars = Array.from(raw);
+  const punct = /^[。？！；，、：,.!?;:]$/;
+  const bounds = wordBoundaries(raw);
+
+  const pickSplit = (maxW: number, mode: "punct" | "word" | "any"): [string, string] | null => {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    let utfOffset = 0;
+    for (let i = 1; i < chars.length; i++) {
+      utfOffset += chars[i - 1].length;
+      const prev = chars[i - 1];
+      const next = chars[i];
+      if (mode === "punct" && !punct.test(prev)) continue;
+      if (mode === "word" && !punct.test(prev) && !bounds.has(utfOffset)) continue;
+      if (punct.test(next)) continue;
+      const left = chars.slice(0, i).join("");
+      const right = chars.slice(i).join("");
+      if (!right) continue;
+      const lw = measureWidth(left);
+      const rw = measureWidth(right);
+      if (lw > maxW || rw > maxW) continue;
+      let score = -Math.abs(lw - rw);
+      if (HANGING_END.has(prev)) score -= 180;
+      if (HANGING_START.has(next)) score -= 180;
+      if (punct.test(prev)) score += 120;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    return bestIdx > 0 ? [chars.slice(0, bestIdx).join(""), chars.slice(bestIdx).join("")] : null;
+  };
+
+  return (
+    pickSplit(targetW, "punct") ||
+    pickSplit(hardMaxW, "punct") ||
+    pickSplit(targetW, "word") ||
+    pickSplit(hardMaxW, "word") ||
+    pickSplit(hardMaxW, "any") ||
+    (() => {
+      const out: string[] = [];
+      let cur = "";
+      for (const ch of chars) {
+        const cand = cur + ch;
+        if (cur && measureWidth(cand) > hardMaxW && !punct.test(ch)) {
+          out.push(cur);
+          cur = ch;
+        } else {
+          cur = cand;
+        }
+      }
+      if (cur) out.push(cur);
+      return out;
+    })()
+  );
 }
 
 function wrapCaptionLine(
@@ -66,28 +136,7 @@ function wrapCaptionLine(
   targetW: number,
   hardMaxW: number,
 ): string[] {
-  if (!raw || g.measureText(raw).width <= targetW) return [raw];
-  const chars = Array.from(raw);
-  const byPunctTarget = pickBalancedSplit(g, chars, targetW, true);
-  if (byPunctTarget) return byPunctTarget;
-  const byPunctHard = pickBalancedSplit(g, chars, hardMaxW, true);
-  if (byPunctHard) return byPunctHard;
-  const byMidHard = pickBalancedSplit(g, chars, hardMaxW, false);
-  if (byMidHard) return byMidHard;
-  const punct = /^[。？！；，、：,.!?;:]$/;
-  const out: string[] = [];
-  let cur = "";
-  for (const ch of chars) {
-    const cand = cur + ch;
-    if (cur && g.measureText(cand).width > hardMaxW && !punct.test(ch)) {
-      out.push(cur);
-      cur = ch;
-    } else {
-      cur = cand;
-    }
-  }
-  if (cur) out.push(cur);
-  return out;
+  return splitBalancedLines(raw, (t) => g.measureText(t).width, targetW, hardMaxW);
 }
 
 export function caption(s: Stage, score: Score, t: number) {

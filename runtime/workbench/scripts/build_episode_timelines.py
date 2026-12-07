@@ -19,8 +19,25 @@ LINE_START_PUNCTUATION_RE = re.compile(r"^[，。；：、！？,.!?;:]+")
 ALIGNMENT_IGNORED_RE = re.compile(r"[\s，。；：、！？,.!?;:、“”‘’（）()《》<>\-�]+")
 MAX_LINE_CHARS = 20
 MAX_CAPTION_CHARS = 30
-PROTECTED_TERMS: set[str] = set()
-HANGING_LINE_END = set("的了和与或在把让是并仍需会可不更也就从向对为由及这那一")
+DEFAULT_PROTECTED_TERMS: tuple[str, ...] = (
+    "骨盆韧带", "耻骨联合", "盆底肌", "骨盆", "盆底", "耻骨", "松弛素", "分娩",
+    "免疫球蛋白", "抗组胺药", "肾上腺素", "处方药", "保健品", "抗生素", "维生素",
+    "甘油三酯", "胡萝卜素", "不耐受", "肝损伤", "胆固醇", "糖尿病", "高血压",
+    "生物反馈", "电刺激", "康复科", "青霉素", "荨麻疹", "支气管", "吸入药", "吸入激素",
+    "耐药菌", "骨头汤", "优甲乐", "黄疸", "风团", "湿疹", "皮肤", "点刺", "乳糖",
+    "钙片", "鱼油", "他汀", "华法林", "结石", "铁剂", "防晒", "草酸", "补剂",
+    "肌肉", "神经", "韧带", "收缩", "训练", "漏尿", "推按", "闭合", "头孢", "皮试",
+    "抽血", "出血", "血管", "血栓", "血压", "血糖", "血脂", "心梗", "房颤", "哮喘",
+    "气道", "炎症", "过敏", "休克", "门诊", "复诊", "急诊", "医院", "医生", "药师",
+    "指南", "体检", "检查", "报告", "方案", "剂量", "副作用", "停药", "加量", "复查",
+    "就医", "骨松", "骨质", "骨骼", "才是", "不是", "还是", "也是", "就是", "都是",
+    "只是", "而是", "而且", "并且", "或者", "因为", "所以", "如果", "但是", "虽然",
+    "不过", "其实", "反而", "尤其", "甚至", "同时", "以后", "之后", "之前", "时候",
+    "不能", "不要", "可以", "应该", "必须", "容易", "需要", "建议", "记得", "牢记",
+    "立刻", "每天", "平时",
+)
+PROTECTED_TERMS: set[str] = set(DEFAULT_PROTECTED_TERMS)
+HANGING_LINE_END = set("的了和与或在把让是并仍需会可不更也就从向对为由及这那一才得被给别没很最")
 HANGING_LINE_START = set("的了着过吗呢啊呀而且以及")
 CONNECTOR_STARTS = (
     "但是", "但", "所以", "因此", "因为", "如果", "同时", "或者", "而是", "也不能",
@@ -52,11 +69,25 @@ def caption_display_text(text: str) -> str:
     return re.sub(r"\s+", space, text).strip()
 
 
+def _jieba_word_boundaries(text: str) -> set[int] | None:
+    try:
+        import jieba  # type: ignore
+    except ImportError:
+        return None
+    bounds: set[int] = set()
+    pos = 0
+    for token in jieba.cut(text, HMM=True):
+        pos += len(token)
+        if 0 < pos < len(text):
+            bounds.add(pos)
+    return bounds
+
+
 def splits_protected_term(text: str, position: int) -> bool:
     for match in re.finditer(r"[A-Za-z]+(?:-\d+)?|[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:-(?:\d+(?:\.\d+)?|\.\d+))?", text):
         if match.start() < position < match.end():
             return True
-    for term in PROTECTED_TERMS:
+    for term in sorted(PROTECTED_TERMS, key=len, reverse=True):
         cursor = text.find(term)
         while cursor >= 0:
             if cursor < position < cursor + len(term):
@@ -68,23 +99,33 @@ def splits_protected_term(text: str, position: int) -> bool:
 def choose_break(text: str, minimum: int, maximum: int, target: float) -> int:
     candidates = []
     upper = min(maximum, len(text) - minimum)
-    for position in range(minimum, upper + 1):
-        if splits_protected_term(text, position):
-            continue
-        previous = text[position - 1]
-        following = text[position]
-        score = -abs(position - target) * 2
-        if previous in "，；：、？！":
-            score += 80
-        if any(text.startswith(connector, position) for connector in CONNECTOR_STARTS):
-            score += 28
-        if previous in HANGING_LINE_END and not (previous == "的" and following.isascii() and following.isalpha()):
-            score -= 45
-        if following in HANGING_LINE_START or following in "，。；：、？！":
-            score -= 45
-        if any(text.startswith(fragment, position) for fragment in HANGING_LINE_STARTS):
-            score -= 55
-        candidates.append((score, position))
+    word_bounds = _jieba_word_boundaries(text)
+    for allow_protected in (False, True):
+        candidates = []
+        for position in range(minimum, upper + 1):
+            if not allow_protected and splits_protected_term(text, position):
+                continue
+            previous = text[position - 1]
+            following = text[position]
+            score = -abs(position - target) * 2
+            if previous in "，；：、？！":
+                score += 90
+            elif word_bounds is not None:
+                if position in word_bounds:
+                    score += 35
+                else:
+                    score -= 60
+            if any(text.startswith(connector, position) for connector in CONNECTOR_STARTS):
+                score += 32
+            if previous in HANGING_LINE_END and not (previous == "的" and following.isascii() and following.isalpha()):
+                score -= 75 if previous in "的得地把被让给才不" else 48
+            if following in HANGING_LINE_START or following in "，。；：、？！":
+                score -= 55
+            if any(text.startswith(fragment, position) for fragment in HANGING_LINE_STARTS):
+                score -= 60
+            candidates.append((score, position))
+        if candidates:
+            break
     if not candidates:
         raise ValueError(f"No natural subtitle boundary for: {text!r}")
     return max(candidates)[1]

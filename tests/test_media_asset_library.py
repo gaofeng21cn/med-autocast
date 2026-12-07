@@ -191,6 +191,27 @@ class MediaCompanionTests(unittest.TestCase):
                     companion.precipitate(self.workspace, explicit=self.repo, spec={**item, **edit})
             run.assert_not_called()
 
+    def test_precipitate_forwards_the_packers_atlas_png_field_for_rigs(self):
+        taxonomy = {'categories': [{'id': 'character'}], 'medical_systems': [{'id': 'pediatrics'}]}
+        local.write(self.repo / 'collections/taxonomy.json', taxonomy)
+        self.assertTrue((self.base / 'original.png').is_file())
+        local.write(self.base / 'rig.json', {})
+        item = {'id': 'puppet', 'title': '纸偶', 'category': 'character', 'medical_systems': ['pediatrics'],
+                'mode': 'puppet_rig', 'rig_json': 'rig.json', 'nominal_height_cm': 160}
+        packer = self.repo / 'tools/pack_papercut_asset.py'
+        packer.write_text(
+            'import json, sys\nfrom pathlib import Path\n'
+            'item = json.loads(Path(sys.argv[-1]).read_text())["assets"][0]\n'
+            'assert Path(item["atlas_png"]).is_file() and Path(item["rig_json"]).is_file()\n'
+            'print(\'{"packed": [{"id": "paper:puppet@1"}]}\')\n')
+        (self.repo / 'tools/verify_catalog.py').write_text('print(\'{"errors": []}\')')
+        spec = self.base / 'rig-spec.json'
+        for field in ('atlas_png', 'atlas_source'):
+            with self.subTest(field=field):
+                local.write(spec, {**item, field: 'original.png'})
+                result = companion.precipitate(self.workspace, explicit=self.repo, spec=spec)
+                self.assertEqual(result['status'], 'packed_and_verified')
+
     def test_automatic_lossless_preparation_preserves_lineage_scale_and_project_independence(self):
         companion.ensure(self.workspace, repository=str(self.repo))
         local.write(self.target/'collections/curation.json', {'assets':{}})

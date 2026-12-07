@@ -678,6 +678,78 @@ class MediaCompanionTests(unittest.TestCase):
         self.assertFalse(result['blocks_production'])
         self.assertEqual(local.read(self.project/'asset_manifest.json')['assets'], [])
 
+    def test_papercut_108_slot_query_filters_shared_audio_and_collections_summary(self):
+        companion.ensure(self.workspace, repository=str(self.repo))
+        (self.target / 'collections/packs.json').write_text(json.dumps({
+            'packs': [{'id': 'papercut-core'}, {'id': 'papercut-studio'}],
+        }))
+        (self.target / 'collections/papercut-coverage.json').write_text(json.dumps({
+            'style_contract': {'style_id': 'papercut_theatre'},
+            'summary': {'total_slots': 108, 'covered_slots': 108},
+            'slot_matrix': {'big': list(range(50))},
+        }))
+        col = companion.collections(self.workspace)
+        self.assertEqual([p['id'] for p in col['packs']], ['papercut-core', 'papercut-studio'])
+        self.assertEqual(col['papercut_coverage']['summary']['covered_slots'], 108)
+        self.assertNotIn('slot_matrix', col['papercut_coverage'])
+
+        captured = self.base / 'captured_args.json'
+        (self.target / 'tools/query_assets.py').write_text(
+            "import argparse, json, sys\n"
+            "from pathlib import Path\n"
+            "p = argparse.ArgumentParser()\n"
+            "for f in ('query','kind','scope','series','usable-for','author-id','category','action',"
+            "'story-role','medium','style','collection','maturity','layering','character-role','pose',"
+            "'id','topic','system','patient-task','pack','pair-group','state-role'):\n"
+            "    p.add_argument('--' + f)\n"
+            "p.add_argument('--limit', type=int)\n"
+            "for flag in ('--json','--include-author-assets','--include-reference','--all-versions'):\n"
+            "    p.add_argument(flag, action='store_true')\n"
+            "args = p.parse_args()\n"
+            f"Path({str(captured)!r}).write_text(json.dumps(vars(args)))\n"
+            "rows = [\n"
+            "  {'id': 'paper:sfx@1', 'source_id': 'sfx', 'revision': '1', 'kind': 'audio',\n"
+            "   'discovery': {'style': ['shared_audio'], 'category': 'sfx'}, 'reuse_scope': {'kind': 'general'}, 'payload': []},\n"
+            "  {'id': 'paper:bgm@1', 'source_id': 'bgm', 'revision': '1', 'kind': 'music_score',\n"
+            "   'discovery': {'style': ['shared_audio'], 'category': 'bgm'}, 'reuse_scope': {'kind': 'general'}, 'payload': []},\n"
+            "  {'id': 'paper:pc@1', 'source_id': 'pc', 'revision': '1', 'kind': 'medical_cutout',\n"
+            "   'discovery': {'style': ['papercut_theatre'], 'pack_tier': 'papercut-core'}, 'reuse_scope': {'kind': 'general'}, 'payload': []},\n"
+            "]\n"
+            "if args.kind:\n"
+            "    rows = [r for r in rows if r['kind'] == args.kind]\n"
+            "if args.category:\n"
+            "    rows = [r for r in rows if r['discovery'].get('category') == args.category]\n"
+            "print(json.dumps(rows))\n"
+        )
+        res_visual = companion.query(
+            self.workspace,
+            style='papercut_theatre',
+            kind='medical_cutout',
+            pack='papercut-core',
+            pair_group='airway_pair',
+            state_role='pathology',
+            layering='multi_layer',
+            usable_for='comparison_card',
+        )
+        args_seen = json.loads(captured.read_text())
+        self.assertEqual(args_seen['pack'], 'papercut-core')
+        self.assertEqual(args_seen['pair_group'], 'airway_pair')
+        self.assertEqual(args_seen['state_role'], 'pathology')
+        self.assertEqual(args_seen['layering'], 'multi_layer')
+        self.assertEqual(args_seen['usable_for'], 'comparison_card')
+        self.assertEqual(args_seen['style'], 'papercut_theatre')
+        self.assertEqual([a['id'] for a in res_visual['assets']], ['paper:pc@1'])
+
+        res_audio = companion.query(self.workspace, style='papercut_theatre', kind='audio')
+        audio_args = json.loads(captured.read_text())
+        self.assertEqual(audio_args['style'], 'shared_audio')
+        self.assertEqual([a['id'] for a in res_audio['assets']], ['paper:sfx@1'])
+
+        res_bgm = companion.query(self.workspace, style='papercut_theatre', category='bgm')
+        bgm_args = json.loads(captured.read_text())
+        self.assertEqual(bgm_args['style'], 'shared_audio')
+        self.assertEqual([a['id'] for a in res_bgm['assets']], ['paper:bgm@1'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -369,3 +369,85 @@ test("solvePuppetPose supports per-beat armFarUpperRot and armFarForearmRot over
   assert.ok(Math.abs(p1.armFarUpperRot - 0.44) < 0.05);
   assert.ok(Math.abs(p1.armFarForearmRot - 0.08) < 0.05);
 });
+
+test("solvePuppetPose drives mouthVisemes during active cues while keeping blink priority and legacy compatibility", async (t) => {
+  const mod = await loadPuppetModule();
+  if (!mod) {
+    t.skip("缺少 esbuild，跳过 puppetRig 打包单测");
+    return;
+  }
+
+  const legacyRig = makeSampleRig();
+  const legacyPose = mod.solvePuppetPose(1.0, legacyRig, [{ at: 0, mood: "neutral", gesture: "open_palm", speaking: true }], {
+    spanOrBeat: 6.0,
+    cues: [{ start: 0.2, end: 3.5 }],
+    seed: 11,
+  });
+  assert.equal(legacyPose.viseme, undefined);
+
+  const rig = makeSampleRig() as any;
+  rig.parts.head_talk_soft = { x: 240, y: 195, w: 180, h: 190, pivotX: 0.5, pivotY: 0.5 };
+  rig.parts.head_talk_open = { x: 440, y: 195, w: 180, h: 190, pivotX: 0.5, pivotY: 0.5 };
+  rig.mouthVisemes = {
+    closed: "head_neutral",
+    softOpen: "head_talk_soft",
+    midOpen: "head_talk_open",
+  };
+
+  const cues = [{ start: 0.4, end: 3.6 }];
+  const seenVisemes = new Set<string>();
+  const seenHeads = new Set<string>();
+  for (let ts = 0.5; ts <= 2.2; ts += 0.16) {
+    const p = mod.solvePuppetPose(ts, rig, [{ at: 0, mood: "warm", gesture: "open_palm" }], {
+      spanOrBeat: 6.0,
+      cues,
+      quantizeFps: 12,
+      seed: 19,
+    });
+    assert.ok(p.viseme);
+    seenVisemes.add(p.viseme);
+    seenHeads.add(p.headPart);
+  }
+  assert.ok(seenVisemes.has("softOpen") && seenVisemes.has("midOpen"));
+  assert.ok(seenHeads.has("head_talk_soft") && seenHeads.has("head_talk_open"));
+
+  // Outside cues, explicit speaking:false, and shot tail must settle to closed + mood expression
+  const outsideCue = mod.solvePuppetPose(0.1, rig, [{ at: 0, mood: "warm", gesture: "open_palm" }], {
+    spanOrBeat: 6.0,
+    cues,
+    seed: 19,
+  });
+  assert.equal(outsideCue.viseme, "closed");
+  assert.equal(outsideCue.headPart, "head_warm");
+
+  const muted = mod.solvePuppetPose(1.2, rig, [{ at: 0, mood: "warm", gesture: "open_palm", speaking: false }], {
+    spanOrBeat: 6.0,
+    cues,
+    seed: 19,
+  });
+  assert.equal(muted.viseme, "closed");
+  assert.equal(muted.headPart, "head_warm");
+
+  const tail = mod.solvePuppetPose(5.5, rig, [{ at: 0, mood: "warm", gesture: "open_palm" }], {
+    spanOrBeat: 6.0,
+    cues,
+    seed: 19,
+  });
+  assert.equal(tail.envelope, 0);
+  assert.equal(tail.viseme, "closed");
+  assert.equal(tail.headPart, "head_warm");
+
+  // Blink takes strict priority over mouth viseme inside an active speech cue
+  const blinkBeats = [
+    { at: 0, mood: "focus", gesture: "read_down" },
+    { at: 1.0, mood: "neutral", gesture: "open_palm", blinkOnShift: true, transition: 0.5 },
+  ];
+  const blinkPose = mod.solvePuppetPose(1.09, rig, blinkBeats, {
+    spanOrBeat: 6.0,
+    cues,
+    seed: 7,
+  });
+  assert.equal(blinkPose.isBlinking, true);
+  assert.equal(blinkPose.viseme, "closed");
+  assert.equal(blinkPose.headPart, "head_blink");
+});

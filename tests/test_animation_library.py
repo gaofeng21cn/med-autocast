@@ -195,8 +195,8 @@ class LibraryTests(unittest.TestCase):
         )
         library.reuse(self.workspace, self.root, self.project, archived["id"], archived["revision"])
         rows = {row["asset_id"]: row for row in library.read(self.project / "asset_manifest.json")["assets"]}
-        atlas_row = rows["dr_mie_papercut_test_v1__dr_mie_papercut_test_v1"]
-        rig_row = rows["dr_mie_papercut_test_v1__dr_mie_papercut_test_v1_rig"]
+        atlas_row = rows["dr_mie_papercut_test_v1"]
+        rig_row = rows["dr_mie_papercut_test_v1_rig"]
         self.assertEqual(atlas_row["human_scale"], human_scale)
         self.assertIs(rig_row["medical"], False)
         self.assertIs(rig_row["requires_alpha"], False)

@@ -57,6 +57,140 @@ class MediaCompanionTests(unittest.TestCase):
         local.write(self.project/'project.json', {'series_id':'s','episode_id':'e'})
         local.write(self.project/'asset_manifest.json', {'assets':[]})
 
+    def test_style_policy_filters_queries_and_blocks_before_store(self):
+        legacy = {**self.row, 'discovery': {'style': ['paper_collage']}}
+        papercut = {**self.row, 'id': 'paper:mascot@1', 'source_id': 'mascot',
+                    'discovery': {'style': ['papercut_theatre']}, 'payload': []}
+        audio = {**self.row, 'id': 'paper:chime@1', 'kind': 'audio', 'source_id': 'chime',
+                 'discovery': {'style': ['shared_audio']}, 'payload': []}
+        (self.repo / 'catalog/assets.jsonl').write_text('\n'.join(map(json.dumps, [legacy, papercut, audio])))
+        (self.repo / legacy['payload'][0]['path']).unlink()
+        cache_marker = self.base / 'fetch_args.json'
+        (self.repo / 'tools/media_store.py').write_text(
+            'import json, sys\nfrom pathlib import Path\n'
+            f'Path({str(cache_marker)!r}).write_text(json.dumps(sys.argv[1:]))\n'
+            "print('{}')\nraise SystemExit(2)\n")
+        library = {'root': str(self.repo), 'default_style': 'papercut_theatre',
+                   'allowed_styles': ['papercut_theatre', 'shared_audio'], 'allow_legacy_collage': False}
+        local.write(self.workspace / 'workbench.yaml', {'asset_library': library})
+        self.assertEqual([row['id'] for row in companion.query(self.workspace, limit=1)['assets']], [papercut['id']])
+        self.assertEqual([row['id'] for row in companion.query(self.workspace, kind='audio')['assets']], [audio['id']])
+        self.assertEqual(companion.query(self.workspace, style='paper_collage')['count'], 0)
+        blocked = companion.use(self.workspace, self.project, legacy['id'])
+        self.assertEqual(blocked['status'], 'not_imported')
+        self.assertIn('--include-legacy', blocked['quality_debt'][0])
+        self.assertFalse(cache_marker.exists())
+        self.assertEqual(companion.query(self.workspace, style='paper_collage', include_legacy=True)['count'], 1)
+        companion.use(self.workspace, self.project, legacy['id'], include_legacy=True)
+        self.assertIn('--include-legacy', local.read(cache_marker))
+
+        for policy in ({'allowed_styles': library['allowed_styles']}, {'default_style': 'papercut_theatre'},
+                       {'allow_legacy_collage': False}):
+            local.write(self.workspace / 'workbench.yaml', {'asset_library': {'root': str(self.repo), **policy}})
+            self.assertNotIn(legacy['id'], [row['id'] for row in companion.query(self.workspace)['assets']])
+        local.write(self.workspace / 'workbench.yaml', {'asset_library': {'root': str(self.repo)}})
+        self.assertIn(legacy['id'], [row['id'] for row in companion.query(self.workspace)['assets']])
+
+    def test_bundle_reuse_remaps_prefixed_ids_and_limits_human_scale(self):
+        identifier = 'puppet_elder_papercut_v1'
+        bundle = [
+            {'asset_id': identifier + '_atlas', 'path': 'files/atlas.webp', 'visual_layer': 'character'},
+            {'asset_id': identifier + '_rig', 'path': 'files/rig.json', 'visual_layer': 'rig_spec'},
+            {'asset_id': identifier, 'path': 'files/cane.webp', 'visual_layer': 'prop'},
+            {'asset_id': 'head', 'path': 'files/head.webp'},
+        ]
+        scale = {'nominal_height_cm': 165}
+        files = []
+        for part in bundle:
+            original = self.base / Path(part['path']).name
+            original.write_text(part['asset_id'])
+            files.append({'source': original, 'path': part['path']})
+        archive = local.archive(self.repo, {'id': identifier, 'kind': 'image', 'entry': bundle[0]['path'],
+                               'asset_bundle': bundle, 'human_scale': scale}, files)
+        result = local.reuse(self.workspace, self.repo, self.project, identifier, archive['revision'])
+        self.assertEqual([part['asset_id'] for part in result['imported_assets']],
+                         [identifier + '_atlas', identifier + '_rig', identifier, identifier + '__head'])
+        result = local.reuse(self.workspace, self.repo, self.project, identifier, archive['revision'], 'elder_lead')
+        self.assertEqual([part['asset_id'] for part in result['imported_assets']],
+                         ['elder_lead_atlas', 'elder_lead_rig', 'elder_lead', 'elder_lead__head'])
+        prop = local.archive(self.repo, {'id': 'standalone_cane', 'kind': 'image', 'entry': bundle[2]['path'],
+                            'asset': bundle[2], 'human_scale': scale}, [files[2]])
+        local.reuse(self.workspace, self.repo, self.project, 'standalone_cane', prop['revision'])
+        rows = {row['asset_id']: row for row in local.read(self.project / 'asset_manifest.json')['assets']}
+        for name in ('elder_lead_rig', 'elder_lead', 'standalone_cane'):
+            self.assertNotIn('human_scale', rows[name])
+        self.assertEqual(rows['elder_lead_atlas']['human_scale'], scale)
+        self.assertEqual(rows['elder_lead__head']['human_scale'], scale)
+
+    def test_precipitate_cli_and_spec_register_and_import_with_medical_evidence(self):
+        local.write(self.repo / 'collections/taxonomy.json', {'categories': [{'id': 'mechanism'}],
+                    'medical_systems': [{'id': 'hematology'}, {'id': 'pediatrics'}, {'id': 'cardiovascular'}]})
+        packer = self.repo / 'tools/pack_papercut_asset.py'
+        packer.write_text(
+            'import json, sys\nfrom pathlib import Path\n'
+            f'sys.path.insert(0, {str(ROOT / "runtime/workbench/scripts")!r})\n'
+            'from animation_library import archive, read, write\n'
+            'root = Path(__file__).resolve().parents[1]\n'
+            'data = read(sys.argv[-1])\n'
+            'write(root / "packed-spec.json", data)\n'
+            'packed = []\nfor item in data["assets"]:\n'
+            '    asset = {"asset_id": item["id"], "path": "files/paper.png", "medical": item["medical"]}\n'
+            '    files = [{"source": item["source"], "path": "files/paper.png"}]\n'
+            '    for name in ("generation-receipt.json", "pack-receipt.json", "usage.md"):\n'
+            '        files.append({"source": item["source"], "path": "evidence/" + name, "role": "evidence"})\n'
+            '    entry = archive(root, {"id": item["id"], "entry": asset["path"], "kind": "medical_cutout", "asset": asset}, files)\n'
+            '    record = read(root / entry["record"])\n'
+            '    exact_id = "paper:" + item["id"] + "@" + entry["revision"]\n'
+            '    payload = [{**f, "path": str(Path(entry["record"]).parent / f["path"])} for f in record["files"]]\n'
+            '    row = {"id": exact_id, "source_id": item["id"], "revision": entry["revision"], "portable_record": entry["record"],\n'
+            '           "kind": record["kind"], "discovery": {"style": ["papercut_theatre"]}, "payload": payload}\n'
+            '    with (root / "catalog/assets.jsonl").open("a") as output:\n'
+            '        output.write(json.dumps(row) + "\\n")\n'
+            '    packed.append({"id": exact_id})\n'
+            'print(json.dumps({"packed": packed}))\n')
+        (self.repo / 'tools/verify_catalog.py').write_text(
+            'import sys\nassert "--metadata-only" in sys.argv\nprint(\'{"errors": [], "drifted_files": []}\')\n')
+        script = ROOT / 'runtime/workbench/scripts/media_asset_library.py'
+        args = [sys.executable, '-B', str(script), 'precipitate', '--workspace', str(self.workspace),
+                '--root', str(self.repo), '--project', str(self.project)]
+        completed = subprocess.run([*args, '--id', 'test_mechanism', '--title', '测试机制',
+                                    '--source', str(self.base / 'original.png'), '--category', 'mechanism',
+                                    '--system', 'hematology,pediatrics', '--system', 'cardiovascular', '--medical'],
+                                   capture_output=True, text=True, check=True)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result['status'], 'packed_and_verified')
+        self.assertEqual(result['packed'][0]['import']['status'], 'copied_and_verified')
+        self.assertTrue(result['packed'][0]['id'].startswith('paper:test_mechanism@'))
+        row = local.read(self.project / 'asset_manifest.json')['assets'][0]
+        self.assertTrue(row['medical_reference'].endswith('/evidence/usage.md'))
+        normalized = local.read(self.repo / 'packed-spec.json')['assets'][0]
+        self.assertEqual(normalized['medical_systems'], ['hematology', 'pediatrics', 'cardiovascular'])
+        self.assertEqual(normalized['pack_tier'], 'papercut-specialty')
+        spec_path = self.base / 'spec.json'
+        local.write(spec_path, {'assets': [{**normalized, 'id': name, 'source': 'original.png'}
+                                           for name in ('test_single', 'test_second')]})
+        result = companion.precipitate(self.workspace, explicit=self.repo, spec=spec_path)
+        self.assertEqual(result['status'], 'packed_and_verified')
+        self.assertEqual(len(result['packed']), 2)
+
+    def test_precipitate_rejects_private_assets_and_invalid_facets_before_packing(self):
+        local.write(self.repo / 'collections/taxonomy.json', {'categories': [{'id': 'mechanism'}],
+                    'medical_systems': [{'id': 'hematology'}]})
+        item = {'id': 'clot', 'title': '凝块', 'category': 'mechanism', 'medical_systems': ['hematology'],
+                'source': str(self.base / 'original.png')}
+        with patch.object(companion.subprocess, 'run') as run:
+            for edit in ({'id': 'author:doctor'}, {'id': 'puppet_dr_mie'}, {'id': 'drmie_avatar'},
+                         {'kind': 'brand'}, {'scope': 'author'}, {'reuse_scope': {'kind': 'author'}}):
+                with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, 'profiles/authors/'):
+                    companion.precipitate(self.workspace, explicit=self.repo, spec={'assets': [item, {**item, **edit}]})
+            for edit, diagnostic in (({'category': 'invented'}, 'category'), ({'medical_systems': []}, '临床系统'),
+                                     ({'medical_systems': ['invented']}, 'invented'),
+                                     ({'pack_tier': 'legacy'}, 'pack_tier'),
+                                     ({'pair_group': 'clot_pair', 'state_role': 'unrecognized'}, 'state_role')):
+                with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, diagnostic):
+                    companion.precipitate(self.workspace, explicit=self.repo, spec={**item, **edit})
+            run.assert_not_called()
+
     def test_automatic_lossless_preparation_preserves_lineage_scale_and_project_independence(self):
         companion.ensure(self.workspace, repository=str(self.repo))
         local.write(self.target/'collections/curation.json', {'assets':{}})

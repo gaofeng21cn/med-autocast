@@ -18,6 +18,10 @@
 
 新版库提供轻量目录与按需媒体，检索仍离线且只读；查询的 `storage.fetch_required` 表示所选原件尚未获取。`use` 才调用库内 `media_store fetch`，逐文件校验后沿原有 archive/reuse 复制。相同哈希共享缓存，项目副本独立。`asset_library` 可配置 `cache_root`、`cache_limit_bytes`、`auto_fetch` 和 `offline`；已有路径与作者设置不改写。独立获取优先部分克隆和稀疏检出元数据，旧完整库继续使用。发布与缓存细节由素材库的 `docs/media-storage.md` 持有。
 
+剪纸工作台可在 `asset_library` 中设置 `default_style: papercut_theatre`、`allowed_styles: [papercut_theatre, shared_audio]` 和 `allow_legacy_collage: false`。默认查询按剪纸发现，音频查询自动采用 `shared_audio`，旧版拼贴在获取载荷前即被拦截。重现历史工程时，给 `query` 或 `use` 加 `--include-legacy`。
+
+用 `media_asset_library.py precipitate --workspace . --spec <清单.json>` 将新剪纸打包入可写的公共库。清单支持单件或 `{"assets": [...]}`，素材路径相对于清单所在目录。单件也可直接传 `--id`、`--title`、`--source`、`--category` 和一个或多个 `--system`。默认打包层级为 `papercut-specialty`。直接打包 `bundle` 或 `puppet_rig` 时，`--source` 指向包含部件或图集、骨架参数的 JSON。目录校验通过后，`--project <单集工程>` 会导入新登记的精确版本。作者私有形象留在 `profiles/authors/`。
+
 新版查询还可组合 `--system <医学系统>`、`--topic <主题>`、`--patient-task <患者任务>`。未下载媒体不能宣称已经看过；先按所选精确版本取用或预取，再看真实原件和动作。
 
 ```sh

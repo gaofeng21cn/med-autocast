@@ -845,26 +845,48 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
             imported.setdefault('quality_debt', []).append('原件连接点未完整进入本集素材清单：' + ', '.join(mismatches))
         if record.get('kind') == 'motion_recipe':
             imported.update(motion_registration_readback(record, Path(imported['directory'])))
+        manifest_path = confined(confined(workspace, project), selected.get('assets', 'asset_manifest.json'))
+        target_ids = {item['asset_id'] for item in imported.get('imported_assets', [])}
+        if target_ids and manifest_path.is_file():
+            manifest = read(manifest_path)
+            manifest_changed = False
+            ev_dir = Path(imported['directory']) / 'evidence'
+            ev_cands = sorted(ev_dir.glob('*')) if ev_dir.is_dir() else []
+            for item in manifest.get('assets', []):
+                if item['asset_id'] in target_ids and item.get('medical') is True and not item.get('medical_reference'):
+                    if ev_cands:
+                        item['medical_reference'] = str(ev_cands[0].resolve().relative_to(confined(workspace, project)))
+                        manifest_changed = True
+            if manifest_changed:
+                from animation_library import write
+                write(manifest_path, manifest)
         scale_index = root / 'collections/character-scale.json'
         scale = prepared_scale or (read(scale_index).get('assets', {}).get(identifier) if scale_index.is_file() else None)
         if scale:
             payload_hashes = {item['sha256'] for item in record['files'] if item['path'] == record['entry']}
             if scale.get('source_asset_id') != identifier or scale.get('source_sha256') not in payload_hashes:
                 raise ValueError('人物尺度与所选精确素材版本不一致')
-            manifest_path = confined(confined(workspace, project), selected.get('assets', 'asset_manifest.json'))
             manifest = read(manifest_path)
-            target_ids = {item['asset_id'] for item in imported.get('imported_assets', [])}
+            applied_ids = set()
             for item in manifest.get('assets', []):
-                if item['asset_id'] in target_ids:
+                if item['asset_id'] in target_ids and item.get('visual_layer', 'character') == 'character':
                     item['human_scale'] = scale
-            from animation_library import write
-            write(manifest_path, manifest)
-            actual = read(manifest_path)
-            imported['human_scale_readback'] = {
-                'status': 'preserved' if all(item.get('human_scale') == scale for item in actual['assets'] if item['asset_id'] in target_ids) else 'diagnostic',
-                'source_asset_id': identifier, 'calibration_status': (scale.get('calibration') or {}).get('status', 'pending'),
-                'note': '精确版本的项目尺度注解；原始不可变素材包保持原字节。',
-            }
+                    applied_ids.add(item['asset_id'])
+            if applied_ids:
+                from animation_library import write
+                write(manifest_path, manifest)
+                actual = read(manifest_path)
+                imported['human_scale_readback'] = {
+                    'status': 'preserved' if all(item.get('human_scale') == scale for item in actual['assets'] if item['asset_id'] in applied_ids) else 'diagnostic',
+                    'source_asset_id': identifier, 'calibration_status': (scale.get('calibration') or {}).get('status', 'pending'),
+                    'note': '精确版本的项目尺度注解；原始不可变素材包保持原字节。',
+                }
+            else:
+                imported['human_scale_readback'] = {
+                    'status': 'not_applicable',
+                    'source_asset_id': identifier, 'calibration_status': (scale.get('calibration') or {}).get('status', 'pending'),
+                    'note': '非人物图层素材不附加人物尺度注解。',
+                }
         provenance = Path(imported['directory']) / 'external-source.json'
         provenance.write_text(json.dumps({'package_id': 'mac-media-assets', 'asset_id': row['id'],
                                           'revision': row['revision'], 'repository': REPOSITORY,

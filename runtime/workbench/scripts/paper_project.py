@@ -2,8 +2,7 @@
 """One local project entry: existing creative code remains the director's source."""
 
 from __future__ import annotations
-import argparse, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile, time, uuid
-from _opl_file_hash import sha256_file
+import argparse, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 import yaml
 from workbench_config import load_author_profile
@@ -16,7 +15,7 @@ BUNDLE = Path(__file__).resolve().parents[1]
 
 
 class UniqueStoryKeyLoader(yaml.SafeLoader):
-    """Reject duplicate mappings so an episode cannot silently replace another."""
+    """Reject ambiguous story mappings rather than silently discarding a key."""
 
 
 def _unique_story_mapping(loader, node, deep=False):
@@ -114,12 +113,11 @@ def story_source_for(workspace: Path, series_id: str, episode_id: str, *, workbe
 
 
 def sha(p):
-    return sha256_file(Path(p))
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
 def stamp():
-    # Distinguish history/output paths even when retries share a clock tick.
-    return time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex
+    return time.strftime("%Y%m%dT%H%M%S") + "-" + str(time.time_ns() % 1000000)
 
 
 def safe_id(s):
@@ -428,6 +426,21 @@ def initialize(a):
     else:
         score["style"].pop("appliedStyleId", None)
         score["style"].pop("applied_style_id", None)
+    if a.narration and not a.from_project:
+        nar_beats = read(p / "preproduction/narration.json").get("beats", [])
+        if nar_beats and len(nar_beats) != len(score.get("shots", [])):
+            score["shots"] = [
+                {
+                    "id": f"S{i:02d}",
+                    "title": b.get("title", f"Shot {i}"),
+                    "start": float((i - 1) * 8),
+                    "end": float(i * 8),
+                    "events": {f"s{i:02d}_reveal": 1.2},
+                }
+                for i, b in enumerate(nar_beats, 1)
+            ]
+            score["duration"] = float(len(nar_beats) * 8)
+            score["sounds"] = []
     save(p / "score.json", score)
     save(
         p / "brand.json",
@@ -1585,9 +1598,10 @@ def package(a):
         # Human-facing latest-only publish folders contain the media and copy.
         # Review evidence lives in deliveries; never write relative links to
         # files that exist only in that internal record from the public folder.
-        final_record = target
         artifact_record = target if internal_export else loc['record']
-        relative = lambda file: os.path.relpath(file, final_record)
+        # Manifest references resolve from the installed record, which is
+        # separate from the user's video/subtitle directory for latest-only.
+        relative = lambda file: os.path.relpath(file, artifact_record)
         result = {**r, 'schema': 'paper_review_delivery/v1', 'series_id': c['series_id'],
                   'episode_id': c['episode_id'], 'project': str(p),
                   'production_version': p.name, 'video': relative(target / 'video.mp4'),

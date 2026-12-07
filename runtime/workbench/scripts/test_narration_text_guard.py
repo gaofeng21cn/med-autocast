@@ -62,6 +62,16 @@ class NarrationTextGuardTests(unittest.TestCase):
         self.assertIn("double_punctuation", codes)
         self.assertIn("dangling_ordinal_end", codes)
 
+    def test_blocks_tts_text_mismatch_and_allows_rank_first(self):
+        beats = [
+            {"id": "B01", "text": "食补永远第一。", "tts_text": "食补永远第一。"},
+            {"id": "B02", "text": "立刻打一二零。", "tts_text": "立刻打幺二零。"},
+        ]
+        res = validate_narration_beats(beats, normalize=False)
+        codes = [e["code"] for e in res["errors"]]
+        self.assertNotIn("dangling_ordinal_end", codes)
+        self.assertEqual(codes, ["tts_text_mismatch"])
+
     def test_blocks_broken_mid_sentence_split(self):
         beats = [
             {"id": "B01", "text": "哪怕平时真是老肠易激。"},

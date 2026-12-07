@@ -13,7 +13,11 @@
 Med Auto Cast 帮医生、健康教育工作者和创作者把一个患者关心的问题做成可审看的科普视频。给它主题和受众，或交给它已有的脚本、配音和成片。它可以从你已经做到的地方继续。
 
 <p align="center">
-  <img src="assets/branding/medautocast-overview.en.png" alt="Med Auto Cast 从医学证据、故事设计、视听制作和复核，到交付与素材整理的六阶段流程；作者档案、专业技能、制作工具和中断恢复支撑持续创作。" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-overview.en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-overview.en.png" />
+    <img src="assets/branding/medautocast-overview.en.png" alt="Med Auto Cast 从医学证据、故事设计、视听制作和复核，到交付与素材整理的六阶段流程；作者档案、专业技能、制作工具和中断恢复支撑持续创作。" width="100%" />
+  </picture>
 </p>
 
 ## 直接这样开始

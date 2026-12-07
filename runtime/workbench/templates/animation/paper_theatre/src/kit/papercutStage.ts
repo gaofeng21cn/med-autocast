@@ -1058,3 +1058,199 @@ export function drawDeskPlanSheet(c: ShotContext, x: number, deskTopY: number) {
 
   c.stage.tracking = prev;
 }
+
+/** Deep-red circular warning badge (`!`) obeying G02/G03. */
+export function drawWarnBadge(c: ShotContext, x: number, y: number, r = 16) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.shadowColor = 'rgba(72,20,12,0.24)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = '#a93624';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#fdf4ee';
+  g.lineWidth = 2;
+  g.stroke();
+  g.strokeStyle = '#fffcf7';
+  g.lineWidth = 3.4;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, y - r * 0.48);
+  g.lineTo(x, y + r * 0.14);
+  g.stroke();
+  g.fillStyle = '#fffcf7';
+  g.beginPath();
+  g.arc(x, y + r * 0.45, 2.2, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/** Deep-red circular cross badge (`×`) for bad-practice counterexamples only (G02). */
+export function drawCrossBadge(c: ShotContext, x: number, y: number, r = 16) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.shadowColor = 'rgba(72,20,12,0.24)';
+  g.shadowBlur = 5;
+  g.shadowOffsetY = 2;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = '#a93624';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#fdf4ee';
+  g.lineWidth = 2;
+  g.stroke();
+  const d = r * 0.38;
+  g.strokeStyle = '#fffcf7';
+  g.lineWidth = 3.2;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x - d, y - d);
+  g.lineTo(x + d, y + d);
+  g.moveTo(x + d, y - d);
+  g.lineTo(x - d, y + d);
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/** Contrasting circular paper coaster pad under props/diagrams. */
+export function drawMintPad(c: ShotContext, x: number, y: number, r: number, fill = '#dcece2') {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  g.shadowColor = 'rgba(36,28,18,0.18)';
+  g.shadowBlur = 9;
+  g.shadowOffsetY = 3;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#386258';
+  g.lineWidth = 2.2;
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/** Subtle cardstock strip container inside a card (tracking=false). */
+export function drawSoftBanner(
+  c: ShotContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  border: string,
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  g.save();
+  roundRectPath(g, x - w / 2, y - h / 2, w, h, 12);
+  g.fillStyle = fill;
+  g.fill();
+  g.strokeStyle = border;
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+  c.stage.tracking = prev;
+}
+
+/** Hand-cut cardstock display pedestal standee with easel base breaking flat box grids (G05). */
+export function drawEaselStandee(
+  c: ShotContext,
+  w: number,
+  h: number,
+  name: string,
+  opts: { baseColor: string; cardColor: string; borderColor: string; tilt?: number; seed?: number },
+) {
+  const g = c.stage.g;
+  const prev = c.stage.tracking;
+  c.stage.tracking = false;
+  const hw = w / 2;
+  const hh = h / 2;
+  g.save();
+  if (opts.tilt) g.rotate(opts.tilt);
+  g.shadowColor = 'rgba(28,20,10,0.28)';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 5;
+  roundRectPath(g, -hw + 22, hh - 10, w - 44, 24, 8);
+  g.fillStyle = opts.baseColor;
+  g.fill();
+  roundRectPath(g, -hw - 6, -hh + 6, w + 12, h, 20);
+  g.fillStyle = opts.baseColor;
+  g.fill();
+  g.shadowColor = 'rgba(32,24,14,0.24)';
+  g.shadowBlur = 14;
+  g.shadowOffsetX = 2;
+  g.shadowOffsetY = 6;
+  roundRectPath(g, -hw, -hh, w, h, 20);
+  g.fillStyle = opts.cardColor;
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = opts.borderColor;
+  g.lineWidth = 2.6;
+  g.stroke();
+  fillPaperGrain(g, -hw + 10, -hh + 10, w - 20, h - 20, opts.seed ?? 317, 130, 0.055);
+  g.restore();
+  c.stage.tracking = prev;
+  c.stage.bounds({ x: -hw, y: -hh, w, h, name });
+}
+
+/** Grounded A-frame tabletop tent standee with trapezoidal pedestal + rear folded easel prop (G15). */
+export function drawAFrameStandee(
+  c: ShotContext,
+  label: string,
+  opts: { fill?: string; border?: string; textColor?: string; baseColor?: string; name?: string } = {},
+) {
+  const tg = c.stage.g;
+  const tPrev = c.stage.tracking;
+  c.stage.tracking = false;
+  tg.save();
+  tg.fillStyle = 'rgba(30,16,8,0.38)';
+  tg.beginPath();
+  tg.ellipse(8, 43, 118, 8.5, 0, 0, Math.PI * 2);
+  tg.fill();
+  tg.fillStyle = opts.baseColor ?? '#a8422f';
+  tg.beginPath();
+  tg.moveTo(118, -22);
+  tg.lineTo(138, 40);
+  tg.lineTo(104, 40);
+  tg.closePath();
+  tg.fill();
+  tg.strokeStyle = '#7c2d1e';
+  tg.lineWidth = 1.8;
+  tg.stroke();
+  tg.beginPath();
+  tg.moveTo(-108, 24);
+  tg.lineTo(108, 24);
+  tg.lineTo(122, 41);
+  tg.lineTo(-122, 41);
+  tg.closePath();
+  tg.fillStyle = opts.baseColor ?? '#8f3b2a';
+  tg.fill();
+  tg.fillStyle = '#d97c66';
+  tg.fillRect(-108, 24, 216, 2.5);
+  tg.fillStyle = '#582014';
+  tg.fillRect(-122, 39.5, 244, 2);
+  tg.restore();
+  c.stage.tracking = tPrev;
+  drawPaperTag(c, 0, 0, 252, 52, label, {
+    fill: opts.fill ?? '#fdf3f0',
+    border: opts.border ?? '#a93624',
+    textColor: opts.textColor ?? '#9b2b1a',
+    size: 26,
+    name: opts.name ?? label,
+  });
+}

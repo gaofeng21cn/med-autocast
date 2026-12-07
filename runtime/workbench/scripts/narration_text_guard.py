@@ -84,12 +84,21 @@ def validate_narration_beats(
 
         # 2. Dangling ordinal number trapped at the end of a beat (`：第一。`, `；第二。`)
         m_ord = DANGLING_ORDINAL_END_RE.search(raw_text)
-        if m_ord:
+        if m_ord and not re.search(r"(永远|排|拿|得|占|列|居|稳居|位居)第[一二三四五六七八九十两\d]+[。！？]$", raw_text):
             errors.append({
                 "beat": bid,
                 "code": "dangling_ordinal_end",
                 "snippet": m_ord.group(0),
                 "message": f"{bid} 句尾残留悬空序号 {m_ord.group(0)!r}，严禁把列举序号切在声段末尾",
+            })
+
+        # 2b. tts_text must reduce back to the exact editorial text after stripping <词|拼音>
+        if strip_annotations(tts) != raw_text:
+            errors.append({
+                "beat": bid,
+                "code": "tts_text_mismatch",
+                "snippet": tts[:60],
+                "message": f"{bid} 的 tts_text 去掉 <词|拼音> 注音后与正文 text 不一致；请保留同一正文并使用 <词|拼音> 标注读音",
             })
 
         # 3. Unannotated digits/ASCII inside Chinese text when normalize=False

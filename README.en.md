@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-logo.png" />
-    <img src="assets/branding/medautocast-logo.png" alt="Med Auto Cast logo" width="132" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-logo-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-logo.webp" />
+    <img src="assets/branding/medautocast-logo.webp" alt="Med Auto Cast logo" width="132" decoding="async" />
   </picture>
 </p>
 
@@ -14,9 +14,9 @@ Med Auto Cast helps clinicians, health educators, and creators turn a question p
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-overview.en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-overview.en.png" />
-    <img src="assets/branding/medautocast-overview.en.png" alt="The six-stage Med Auto Cast workflow, from medical evidence and story design through audiovisual production, review, handoff, and asset curation. Author profiles, professional skills, production tools, and recovery support ongoing work." width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-overview.en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-overview.en.webp" />
+    <img src="assets/branding/medautocast-overview.en.webp" alt="The six-stage Med Auto Cast workflow, from medical evidence and story design through audiovisual production, review, handoff, and asset curation. Author profiles, professional skills, production tools, and recovery support ongoing work." width="100%" decoding="async" loading="lazy" />
   </picture>
 </p>
 

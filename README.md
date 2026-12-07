@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-logo.png" />
-    <img src="assets/branding/medautocast-logo.png" alt="Med Auto Cast logo" width="132" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-logo-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-logo.webp" />
+    <img src="assets/branding/medautocast-logo.webp" alt="Med Auto Cast logo" width="132" decoding="async" />
   </picture>
 </p>
 
@@ -14,9 +14,9 @@ Med Auto Cast 帮医生、健康教育工作者和创作者把一个患者关心
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-overview.en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-overview.en.png" />
-    <img src="assets/branding/medautocast-overview.en.png" alt="Med Auto Cast 从医学证据、故事设计、视听制作和复核，到交付与素材整理的六阶段流程；作者档案、专业技能、制作工具和中断恢复支撑持续创作。" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/medautocast-overview.en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/medautocast-overview.en.webp" />
+    <img src="assets/branding/medautocast-overview.en.webp" alt="Med Auto Cast 从医学证据、故事设计、视听制作和复核，到交付与素材整理的六阶段流程；作者档案、专业技能、制作工具和中断恢复支撑持续创作。" width="100%" decoding="async" loading="lazy" />
   </picture>
 </p>
 

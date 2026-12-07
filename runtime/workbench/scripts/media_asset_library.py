@@ -6,6 +6,7 @@ from _opl_file_hash import sha256_file
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -296,9 +297,7 @@ def clinician_pose_from_request(*values):
     return None
 
 
-def _matches_style(row, style, *, allow_shared_audio=False):
-    if not style:
-        return True
+def _row_styles(row):
     styles = (row.get('discovery') or {}).get('style')
     if isinstance(styles, str) and styles.strip():
         values = [styles.strip()]
@@ -306,9 +305,24 @@ def _matches_style(row, style, *, allow_shared_audio=False):
         values = [str(item).strip() for item in styles if str(item).strip()]
     else:
         values = ['shared_audio'] if row.get('kind') in AUDIO_KINDS else ['paper_collage']
-    if allow_shared_audio and row.get('kind') in AUDIO_KINDS and style in VISUAL_STYLES and 'shared_audio' in values:
+    return set(values)
+
+
+def _matches_style(row, style):
+    return not style or style in _row_styles(row)
+
+
+def _style_allowed(row, spec, include_legacy):
+    allowed = spec.get('allowed_styles')
+    default = spec.get('default_style')
+    if allowed is None and default:
+        allowed = [default, 'shared_audio'] if default in VISUAL_STYLES else [default]
+    styles = _row_styles(row)
+    legacy = styles == {'paper_collage'}
+    if legacy and include_legacy:
         return True
-    return style in values
+    return ((allowed is None or bool(styles.intersection(allowed)))
+            and (not legacy or spec.get('allow_legacy_collage') is not False))
 
 
 def author_character_query(workspace, profile, identity, library, *, pose=None, identifier=None, style=None):
@@ -371,7 +385,7 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
           include_reference=False, category=None, action=None, story_role=None, medium=None, collection=None,
           maturity=None, limit=None, character_role=None, pose=None, asset_id=None, all_versions=False,
           character_context=None, topic=None, system=None, patient_task=None, style=None,
-          pack=None, pair_group=None, state_role=None, layering=None, usable_for=None):
+          pack=None, pair_group=None, state_role=None, layering=None, usable_for=None, include_legacy=False):
     policy = clinician_author_policy(workspace, series)
     if policy and (character_role or text or asset_id or character_context == 'generic'):
         profile, identity, library = policy
@@ -392,17 +406,20 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
     if status['status'] != 'available':
         return result
     root = Path(status['repo'])
+    spec = config(workspace).get('asset_library') or {}
+    filtered = spec.get('default_style') or spec.get('allowed_styles') is not None or spec.get('allow_legacy_collage') is False
+    effective_style = _effective_query_style(
+        style or (spec.get('default_style') if not include_legacy else None), kind=kind, category=category)
     command = [sys.executable, '-B', str(root / 'tools/query_assets.py'), '--json']
     for flag, value in [('--query', text), ('--kind', kind), ('--scope', scope), ('--series', series),
                         ('--author-id', author_id(workspace, series)), ('--category', category),
                         ('--action', action), ('--story-role', story_role), ('--medium', medium),
-                        ('--collection', collection), ('--maturity', maturity), ('--limit', limit),
+                        ('--collection', collection), ('--maturity', maturity), ('--limit', None if filtered else limit),
                         ('--character-role', character_role), ('--pose', pose), ('--id', asset_id)]:
         if value:
             command.extend([flag, str(value)])
     query_script = root / 'tools/query_assets.py'
     script_text = query_script.read_text(encoding='utf-8', errors='ignore') if query_script.is_file() else ''
-    effective_style = _effective_query_style(style, kind=kind, category=category)
     for flag, value in [
         ('--topic', topic), ('--system', system), ('--patient-task', patient_task),
         ('--pack', pack), ('--pair-group', pair_group), ('--state-role', state_role),
@@ -418,7 +435,7 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
         command.append('--all-versions')
     try:
         environment = dict(os.environ)
-        cache_path = (config(workspace).get('asset_library') or {}).get('cache_root')
+        cache_path = spec.get('cache_root')
         if cache_path:
             environment['MAC_MEDIA_CACHE'] = str(Path(cache_path).expanduser())
         completed = subprocess.run(command, capture_output=True, text=True, timeout=30, env=environment)
@@ -441,9 +458,8 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
                                           pose=requested_pose, style=style)
         if policy:
             rows = [row for row in rows if not clinician_role(row)]
-        if style:
-            allow_shared_audio = (kind in AUDIO_KINDS or category in AUDIO_CATEGORIES)
-            rows = [row for row in rows if _matches_style(row, style, allow_shared_audio=allow_shared_audio)]
+        rows = [row for row in rows
+                if _matches_style(row, effective_style) and _style_allowed(row, spec, include_legacy)]
         # Old companion queries may not filter authors: apply the owner boundary here too.
         selected_author = author_id(workspace, series)
         rows = [row for row in rows if include_author_assets
@@ -452,6 +468,8 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
         if not include_reference and kind != 'reference_frame':
             rows = [row for row in rows if row.get('review_boundary', {}).get('admission') != 'reference_only'
                     and row.get('curation', {}).get('status') not in {'needs_rebuild', 'superseded'}]
+        if filtered and limit is not None:
+            rows = rows[:limit]
         for row in rows:
             cached = {part['path']: part.get('resolved_path') for part in row.get('storage', {}).get('files', [])}
             resolved_paths = []
@@ -467,7 +485,7 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
 
 
 def animation_reference(workspace, *, explicit=None, text=None, series=None, action=None,
-                        story_role=None, medium=None, collection=None, limit=None, style=None):
+                        story_role=None, medium=None, collection=None, limit=None, style=None, include_legacy=False):
     """Return ranked animation starting points without narrowing creative choice.
 
     This is deliberately a read-only convenience layer over the exact external
@@ -512,7 +530,7 @@ def animation_reference(workspace, *, explicit=None, text=None, series=None, act
     for kind, priority, role in requests:
         found = query(workspace, explicit=explicit, text=text, kind=kind, series=series,
                       action=action, story_role=story_role, medium=medium,
-                      collection=collection, style=style)
+                      collection=collection, style=style, include_legacy=include_legacy)
         if found.get('status') != 'available':
             result['quality_debt'].append({'kind': kind, 'diagnostic': found.get('diagnostic', found.get('status'))})
             continue
@@ -585,7 +603,7 @@ def character_coverage(workspace, explicit=None):
     return result
 
 
-def use_collection(workspace, project, identifier, explicit=None):
+def use_collection(workspace, project, identifier, explicit=None, *, include_legacy=False):
     inventory = collections(workspace, explicit)
     selected = next((item for item in inventory['assemblies'] + inventory['event_kits']
                      if item['id'] == identifier), None)
@@ -596,7 +614,7 @@ def use_collection(workspace, project, identifier, explicit=None):
         return result
     for part in selected.get('parts', []):
         try:
-            item = use(workspace, project, part['asset_id'], explicit)
+            item = use(workspace, project, part['asset_id'], explicit, include_legacy=include_legacy)
             result['imports'].append(item)
             if item.get('status') != 'copied_and_verified':
                 result['quality_debt'].extend(item.get('quality_debt', ['部件未导入']))
@@ -710,9 +728,19 @@ def effective_asset_row(root, row):
     return {**row, 'curation': decision, 'review_boundary': boundary}
 
 
-def use(workspace, project, identifier, explicit=None, asset_id=None):
+def _medical_reference(directory):
+    usage = directory / 'usage.md'
+    if usage.is_file():
+        return usage
+    from animation_library import IMAGE_SUFFIXES
+    files = sorted(path for path in directory.iterdir() if path.is_file()) if directory.is_dir() else []
+    return next((path for path in files if path.suffix.lower() in IMAGE_SUFFIXES | {'.md', '.markdown'}),
+                files[0] if files else None)
+
+
+def use(workspace, project, identifier, explicit=None, asset_id=None, *, include_legacy=False):
     workspace = workspace.resolve()
-    from animation_library import archive, read, reuse, digest
+    from animation_library import archive, read, reuse, digest, is_character_image
     if identifier.startswith('author:'):
         project_path = confined(workspace, project)
         project_config = read(project_path / 'project.json')
@@ -747,6 +775,11 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
             identifier = row['id']
     if not row:
         return {**result, 'quality_debt': ['未找到所选精确资产 ID，可重新检索或新创']}
+    spec = config(workspace).get('asset_library') or {}
+    if not _style_allowed(row, spec, include_legacy):
+        styles = ', '.join(sorted(_row_styles(row)))
+        return {**result, 'external_asset_id': identifier,
+                'quality_debt': [f'工作台风格白名单排除了 {styles}。请选择允许的风格，旧版拼贴可显式添加 --include-legacy。']}
     original_review_boundary = row.get('review_boundary')
     try:
         row = effective_asset_row(root, row)
@@ -780,8 +813,10 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
         store_tool = root / 'tools/media_store.py'
         if not store_tool.is_file():
             return {**result, 'quality_debt': ['所选版本的媒体尚未安装，当前库不支持按需获取']}
-        spec = config(workspace).get('asset_library') or {}
         command = [sys.executable, '-B', str(store_tool), 'fetch', '--id', identifier]
+        if include_legacy or (_row_styles(row) == {'paper_collage'}
+                              and _supports_flag(store_tool.read_text(), '--include-legacy')):
+            command.append('--include-legacy')
         if spec.get('cache_root'):
             command.extend(['--cache', str(Path(spec['cache_root']).expanduser())])
         if spec.get('offline') or spec.get('auto_fetch') is False:
@@ -801,7 +836,6 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
     prepared_scale = None
     prepare_tool = root / 'tools/prepare_media.py'
     if prepare_tool.is_file() and not row.get('delivery'):
-        spec = config(workspace).get('asset_library') or {}
         command = [sys.executable, '-B', str(prepare_tool), '--id', identifier]
         if spec.get('cache_root'):
             command.extend(['--cache', str(Path(spec['cache_root']).expanduser())])
@@ -885,11 +919,11 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
             manifest = read(manifest_path)
             manifest_changed = False
             ev_dir = Path(imported['directory']) / 'evidence'
-            ev_cands = sorted(ev_dir.glob('*')) if ev_dir.is_dir() else []
+            evidence = _medical_reference(ev_dir)
             for item in manifest.get('assets', []):
                 if item['asset_id'] in target_ids and item.get('medical') is True and not item.get('medical_reference'):
-                    if ev_cands:
-                        item['medical_reference'] = str(ev_cands[0].resolve().relative_to(confined(workspace, project)))
+                    if evidence:
+                        item['medical_reference'] = str(evidence.resolve().relative_to(project_path))
                         manifest_changed = True
             if manifest_changed:
                 from animation_library import write
@@ -903,7 +937,7 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
             manifest = read(manifest_path)
             applied_ids = set()
             for item in manifest.get('assets', []):
-                if item['asset_id'] in target_ids and item.get('visual_layer', 'character') == 'character':
+                if item['asset_id'] in target_ids and is_character_image(item, item['path']):
                     item['human_scale'] = scale
                     applied_ids.add(item['asset_id'])
             if applied_ids:
@@ -935,22 +969,167 @@ def use(workspace, project, identifier, explicit=None, asset_id=None):
             'blocks_production': False}
 
 
+def _validate_papercut_item(raw, taxonomy, base, private_root):
+    if not isinstance(raw, dict):
+        raise ValueError('沉淀清单的资产条目应为对象')
+    item = dict(raw)
+    identifier = str(item.get('id') or '')
+    scope = item.get('scope')
+    reuse_scope = item.get('reuse_scope') or {}
+    if (identifier.lower().startswith('author:') or any(name in identifier.lower() for name in ('dr_mie', 'drmie'))
+            or item.get('kind') == 'brand' or scope == 'author'
+            or (isinstance(reuse_scope, dict) and reuse_scope.get('kind') == 'author')):
+        raise ValueError('作者私有形象与品牌素材请归入 profiles/authors/ 私有层')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', identifier) or not str(item.get('title') or '').strip():
+        raise ValueError('沉淀需要合法的资产 ID 和非空标题')
+    discovery = dict(item.get('discovery') or {})
+    category = item.get('category', discovery.get('category'))
+    if category not in {category['id'] for category in taxonomy['categories']}:
+        raise ValueError(f'{identifier} 的分类无效，请使用 taxonomy.json 登记的 category')
+    systems = item.get('medical_systems', item.get('system', discovery.get('medical_systems', [])))
+    if isinstance(systems, str):
+        systems = [systems]
+    if not isinstance(systems, list) or any(not isinstance(value, str) for value in systems):
+        raise ValueError(f'{identifier} 的 medical_systems 应为临床系统 ID 列表')
+    systems = list(dict.fromkeys(term.strip() for group in systems for term in group.split(',') if term.strip()))
+    invalid_systems = set(systems) - {system['id'] for system in taxonomy['medical_systems']}
+    if not systems or invalid_systems:
+        raise ValueError(f'{identifier} 需要填写 taxonomy.json 登记的临床系统'
+                         + (f'，无效 ID：{", ".join(sorted(invalid_systems))}' if invalid_systems else ''))
+    tier = item.get('pack_tier', discovery.get('pack_tier', 'papercut-specialty'))
+    if tier not in ('papercut-core', 'papercut-specialty'):
+        raise ValueError(f'{identifier} 的 pack_tier 应为 papercut-core 或 papercut-specialty')
+    pair = item.get('pair_group') or item.get('pair_group_id') or discovery.get('pair_group_id')
+    state = item.get('state_role', discovery.get('state_role'))
+    if pair and state not in ('normal', 'relieved', 'pathology'):
+        raise ValueError(f'{identifier} 设置 pair_group 时需要 state_role 为 normal、relieved 或 pathology')
+    item.update(pack_tier=tier, medical_systems=systems, discovery={**discovery, 'category': category})
+    if pair:
+        item.update(pair_group_id=pair, state_role=state)
+
+    def source_path(ref):
+        if not isinstance(ref, (str, Path)) or not ref:
+            raise ValueError(f'{identifier} 缺少源文件路径')
+        path = absolute(base, ref)
+        if path.is_relative_to(private_root):
+            raise ValueError('作者私有形象与品牌素材请归入 profiles/authors/ 私有层')
+        if not path.is_file():
+            raise ValueError(f'{identifier} 找不到源文件 {path}')
+        return str(path)
+
+    mode = item.get('mode', 'single')
+    if mode == 'single':
+        item['source'] = source_path(item.get('source'))
+    elif mode == 'bundle':
+        parts = item.get('parts')
+        if not isinstance(parts, list) or not parts or any(not isinstance(part, dict) or not part.get('part_id') for part in parts):
+            raise ValueError(f'{identifier} 的 bundle 需要带 part_id 和 source 的 parts 清单')
+        item['parts'] = [{**part, 'source': source_path(part.get('source'))} for part in parts]
+    elif mode == 'puppet_rig':
+        item['atlas_source'] = source_path(item.get('atlas_source'))
+        item['rig_json'] = source_path(item.get('rig_json'))
+        if not isinstance(item.get('nominal_height_cm'), (int, float)) or item['nominal_height_cm'] <= 0:
+            raise ValueError(f'{identifier} 的 puppet_rig 需要正数 nominal_height_cm')
+    else:
+        raise ValueError(f'{identifier} 的模式应为 single、bundle 或 puppet_rig')
+    return item
+
+
+def precipitate(workspace, *, spec=None, identifier=None, title=None, source=None, category=None, system=None,
+                pack_tier=None, pair_group=None, state_role=None, mode=None, medical=None, usage_notes=None,
+                prompt=None, project=None, explicit=None):
+    """Pack and verify new public papercut assets, optionally importing their exact versions."""
+    workspace = Path(workspace).resolve()
+    direct = {'id': identifier, 'title': title, 'category': category, 'medical_systems': system,
+              'pack_tier': pack_tier, 'pair_group': pair_group, 'state_role': state_role,
+              'mode': mode, 'medical': medical, 'usage_notes': usage_notes, 'prompt': prompt}
+    direct = {key: value for key, value in direct.items() if value is not None}
+    base = workspace
+    if spec is not None:
+        if direct or source is not None:
+            raise ValueError('请使用 --spec 清单或单件命令行参数')
+        if isinstance(spec, dict):
+            payload = spec
+        else:
+            spec_path = absolute(workspace, spec)
+            base = spec_path.parent
+            payload = json.loads(spec_path.read_text())
+    elif mode in ('bundle', 'puppet_rig') and source is not None:
+        spec_path = absolute(workspace, source)
+        base = spec_path.parent
+        options = json.loads(spec_path.read_text())
+        if not isinstance(options, dict):
+            raise ValueError('bundle 或 puppet_rig 的 --source 应指向单件 JSON 清单')
+        payload = {**options, **direct}
+    else:
+        payload = {**direct, 'source': source}
+    if not isinstance(payload, dict):
+        raise ValueError('沉淀清单应为单件对象或包含 assets 的对象')
+    items = payload.get('assets', [payload])
+    if not isinstance(items, list) or not items:
+        raise ValueError('沉淀清单需包含至少一件资产')
+    root, _ = locate(workspace, explicit)
+    if root is None or not valid(root):
+        raise ValueError('公共资产库不可用，请配置可写的 mac-media-assets 仓库')
+    packer, verifier = root / 'tools/pack_papercut_asset.py', root / 'tools/verify_catalog.py'
+    taxonomy = json.loads((root / 'collections/taxonomy.json').read_text())
+    private_root = (workspace / 'profiles/authors').resolve()
+    items = [_validate_papercut_item(item, taxonomy, base, private_root) for item in items]
+    if len({item['id'] for item in items}) != len(items):
+        raise ValueError('同一沉淀清单中的资产 ID 必须唯一')
+    project_path = confined(workspace, project) if project is not None else None
+    if project_path is not None and not (project_path / 'project.json').is_file():
+        raise ValueError('--project 需要指向包含 project.json 的单集工程')
+    workspace_python = workspace / '.venv/bin/python3'
+    python = str(workspace_python) if workspace_python.is_file() else sys.executable
+    with tempfile.TemporaryDirectory(prefix='mac-papercut-') as directory:
+        spec_path = Path(directory) / 'spec.json'
+        spec_path.write_text(json.dumps({'assets': items}, ensure_ascii=False))
+        packed = subprocess.run([python, '-B', str(packer), 'pack', '--root', str(root), '--spec', str(spec_path)],
+                                capture_output=True, text=True, timeout=600)
+    if packed.returncode:
+        diagnostic = packed.stderr.strip().splitlines()
+        raise ValueError('剪纸打包失败：' + (diagnostic[-1] if diagnostic else '无诊断'))
+    assets = json.loads(packed.stdout)['packed']
+    checked = subprocess.run([python, '-B', str(verifier), '--root', str(root), '--metadata-only'],
+                             capture_output=True, text=True, timeout=240)
+    verification = json.loads(checked.stdout) if checked.stdout.strip() else {}
+    errors = verification.get('errors')
+    if checked.returncode or errors != []:
+        return {'status': 'verification_failed', 'packed': assets,
+                'errors': errors or [checked.stderr.strip() or '目录校验没有返回结果']}
+    if project_path is not None:
+        for asset in assets:
+            asset['import'] = use(workspace, project_path, asset['id'], explicit=root)
+    status = 'packed_and_verified'
+    if project_path is not None and any(asset['import'].get('status') != 'copied_and_verified' for asset in assets):
+        status = 'packed_with_import_debt'
+    return {'status': status, 'packed': assets, 'errors': [], 'drifted_files': verification.get('drifted_files', [])}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['status', 'ensure', 'query', 'animation-reference', 'use', 'collections',
-                                           'character-coverage', 'use-collection'])
+                                           'character-coverage', 'use-collection', 'precipitate'])
     parser.add_argument('--workspace', type=Path, default=Path(os.environ.get('MED_AUTOCAST_WORKSPACE_ROOT', '.')))
     parser.add_argument('--root', type=Path)
     parser.add_argument('--offline', action='store_true')
     for name in ['query', 'kind', 'scope', 'series', 'id', 'asset-id', 'project', 'category', 'motion-action',
                  'story-role', 'medium', 'style', 'collection', 'maturity', 'character-role', 'pose', 'topic',
-                 'system', 'patient-task', 'pack', 'pair-group', 'state-role', 'layering', 'usable-for']:
+                 'patient-task', 'pack', 'pair-group', 'state-role', 'layering', 'usable-for',
+                 'title', 'usage-notes', 'prompt', 'pack-tier']:
         parser.add_argument('--' + name)
+    parser.add_argument('--system', action='append')
+    parser.add_argument('--spec', type=Path)
+    parser.add_argument('--source', type=Path, help='单件图像，或 bundle / puppet_rig 的 JSON 清单')
+    parser.add_argument('--mode', choices=['single', 'bundle', 'puppet_rig'])
+    parser.add_argument('--medical', action=argparse.BooleanOptionalAction)
     parser.add_argument('--character-context', choices=['generic'],
                         help='启用作者医生默认策略时仍解析到作者私有形象；未启用时限定为公共通用范围')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--include-author-assets', action='store_true')
     parser.add_argument('--include-reference', action='store_true')
+    parser.add_argument('--include-legacy', action='store_true')
     parser.add_argument('--all-versions', action='store_true')
     args = parser.parse_args()
     workspace = args.workspace.resolve()
@@ -966,27 +1145,35 @@ def main():
                            character_role=getattr(args, 'character_role'), pose=args.pose,
                            asset_id=args.id, all_versions=args.all_versions,
                            character_context=getattr(args, 'character_context', None),
-                           topic=args.topic, system=args.system, patient_task=args.patient_task,
+                           topic=args.topic, system=args.system[-1] if args.system else None, patient_task=args.patient_task,
                            style=args.style, pack=args.pack, pair_group=args.pair_group,
-                           state_role=args.state_role, layering=args.layering, usable_for=args.usable_for)
+                           state_role=args.state_role, layering=args.layering, usable_for=args.usable_for,
+                           include_legacy=args.include_legacy)
         elif args.action == 'animation-reference':
             result = animation_reference(workspace, explicit=args.root, text=args.query,
                                          series=args.series, action=args.motion_action,
                                          story_role=args.story_role, medium=args.medium,
-                                         collection=args.collection, limit=args.limit, style=args.style)
+                                         collection=args.collection, limit=args.limit, style=args.style,
+                                         include_legacy=args.include_legacy)
         elif args.action == 'collections':
             result = collections(workspace, args.root)
         elif args.action == 'character-coverage':
             result = character_coverage(workspace, args.root)
         elif args.action == 'use-collection':
-            result = use_collection(workspace, args.project, args.id, args.root)
+            result = use_collection(workspace, args.project, args.id, args.root, include_legacy=args.include_legacy)
         elif args.action == 'use':
             if not args.id or not args.project:
                 parser.error('use 需要 --id 精确版本ID和 --project 工作区内单集路径')
-            result = use(workspace, args.project, args.id, args.root, args.asset_id)
+            result = use(workspace, args.project, args.id, args.root, args.asset_id, include_legacy=args.include_legacy)
+        elif args.action == 'precipitate':
+            result = precipitate(workspace, spec=args.spec, identifier=args.id, title=args.title, source=args.source,
+                                 category=args.category, system=args.system, pack_tier=args.pack_tier,
+                                 pair_group=args.pair_group, state_role=args.state_role, mode=args.mode,
+                                 medical=args.medical, usage_notes=args.usage_notes, prompt=args.prompt,
+                                 project=args.project, explicit=args.root)
         else:
             result = report(workspace, args.root)
-    except (OSError, ValueError, KeyError, yaml.YAMLError) as error:
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired, yaml.YAMLError) as error:
         result = {'status': 'diagnostic', 'diagnostic': str(error), 'blocks_production': False,
                   'quality_debt': ['资产取用未完成，请检查所选版本或使用其他素材'], 'note': NOTE}
     print(json.dumps(result, ensure_ascii=False, indent=2))

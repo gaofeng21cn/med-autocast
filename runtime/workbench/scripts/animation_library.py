@@ -48,6 +48,10 @@ def token(value):
     return value
 
 
+def is_character_image(asset, path):
+    return (asset.get("visual_layer") or "character") == "character" and Path(path).suffix.lower() in IMAGE_SUFFIXES
+
+
 def within(root, relative):
     root = Path(root).resolve()
     destination = (root / relative).resolve()
@@ -340,6 +344,7 @@ def scan_projects(workspace):
 
 
 def reuse(workspace, root, project, identifier, revision=None, asset_id=None):
+    workspace = Path(workspace).resolve()
     project = within(workspace, project)
     lock_path = project / ".library-use.lock"
     with lock_path.open("a+") as lock:
@@ -389,21 +394,9 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
                  'content_bounds': record.get('content_bounds'),
                  'content_bounds_format': record.get('content_bounds_format'),
                  'registration': record.get('registration'),
-                 'human_scale': record.get('human_scale'),
                  'medical': record.get('medical_review') not in (None, 'not_applicable'),
                  'visual_review': {'status': 'source_scope_only',
                                    'original_review': copy.deepcopy(record.get('review', {}))}}
-    if asset and record.get('human_scale'):
-        asset.setdefault('human_scale', copy.deepcopy(record['human_scale']))
-    if bundle:
-        for part in bundle:
-            part_path = str(part.get("path", ""))
-            if Path(part_path).suffix.lower() in IMAGE_SUFFIXES:
-                if record.get("human_scale"):
-                    part.setdefault("human_scale", copy.deepcopy(record["human_scale"]))
-            else:
-                part.setdefault("medical", False)
-                part.setdefault("requires_alpha", False)
     assets = bundle or ([asset] if asset else [])
     manifest_path = project / config.get("assets", "asset_manifest.json")
     manifest = read(manifest_path) if assets else None
@@ -411,8 +404,19 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
     planned = []
     payload_paths = {item["path"] for item in record["files"]}
     for part in assets:
-        part_id = token(new_id + "__" + token(part["asset_id"])) if bundle else new_id
         part_path = part["path"] if bundle else record["entry"]
+        part_id = new_id
+        if bundle:
+            raw_part_id = token(part["asset_id"])
+            if raw_part_id.startswith(identifier + "_"):
+                part_id = token(new_id + raw_part_id[len(identifier):])
+            elif raw_part_id != identifier:
+                part_id = token(new_id + "__" + raw_part_id)
+        if is_character_image(part, part_path):
+            if record.get("human_scale"):
+                part.setdefault("human_scale", copy.deepcopy(record["human_scale"]))
+        else:
+            part.pop("human_scale", None)
         if part_path not in payload_paths:
             raise ValueError("分层素材缺少已保管的独立文件")
         if any(item["asset_id"] == part_id for item in planned):

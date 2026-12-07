@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -94,7 +95,19 @@ def main() -> None:
         output = Path(beat["output"])
         output.parent.mkdir(parents=True, exist_ok=True)
         sample_rate = int(model.tts_model.sample_rate)
-        sf.write(output, audio, sample_rate)
+        pitch_shift_ratio = float(job.get("pitch_shift_ratio", 1.0))
+        if abs(pitch_shift_ratio - 1.0) > 1e-4:
+            raw_out = output.with_name(f".{output.stem}.raw{output.suffix}")
+            sf.write(raw_out, audio, sample_rate)
+            tempo = 1.0 / pitch_shift_ratio
+            filt = f"asetrate={sample_rate}*{pitch_shift_ratio:.8f},aresample={sample_rate},atempo={tempo:.8f}"
+            subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", str(raw_out), "-af", filt, "-c:a", "pcm_s16le", str(output)],
+                check=True,
+            )
+            raw_out.unlink(missing_ok=True)
+        else:
+            sf.write(output, audio, sample_rate)
         del wav, audio
         sync()
         print(json.dumps({"beat": beat["id"], "status": "synthesized", "sample_rate": sample_rate,

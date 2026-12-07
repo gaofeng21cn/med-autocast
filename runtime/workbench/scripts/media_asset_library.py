@@ -282,7 +282,20 @@ def clinician_pose_from_request(*values):
     return None
 
 
-def author_character_query(workspace, profile, identity, library, *, pose=None, identifier=None):
+def _matches_style(row, style):
+    if not style:
+        return True
+    styles = (row.get('discovery') or {}).get('style')
+    if isinstance(styles, str) and styles.strip():
+        values = [styles.strip()]
+    elif isinstance(styles, list) and styles:
+        values = [str(item).strip() for item in styles if str(item).strip()]
+    else:
+        values = ['paper_collage']
+    return style in values
+
+
+def author_character_query(workspace, profile, identity, library, *, pose=None, identifier=None, style=None):
     if identifier and not identifier.startswith(f"author:{profile['profile_id']}/"):
         raise ValueError('作者人物素材与当前系列作者不一致')
     root = confined(workspace, library['root'])
@@ -294,7 +307,9 @@ def author_character_query(workspace, profile, identity, library, *, pose=None, 
                     '坐姿':'seated_consult','问诊':'seated_consult','坐姿问诊':'seated_consult','seated':'seated_consult',
                     '步行':'walk','行走':'walk','伸手':'reach','接取':'reach','递接':'reach','伸手或接取':'reach',
                     '指向':'pointing','指认':'pointing',
-                    '递接报告':'handoff_report','递交报告':'handoff_report','给患者资料':'handoff_report'}
+                    '递接报告':'handoff_report','递交报告':'handoff_report','给患者资料':'handoff_report',
+                    'papercut_desk':'papercut_desk','剪纸半身':'papercut_desk','剪纸桌前':'papercut_desk',
+                    'papercut_fullbody':'papercut_fullbody','剪纸全身':'papercut_fullbody'}
     selected_pose = pose_aliases.get(pose, pose)
     assets = []
     for pose_id, item in (index.get('poses') or {}).items():
@@ -308,9 +323,12 @@ def author_character_query(workspace, profile, identity, library, *, pose=None, 
             raise ValueError('作者人物范围不匹配')
         if identifier and identifier != f"author:{profile['profile_id']}/{record['id']}@{record['revision']}":
             continue
+        if style and not _matches_style({'discovery': record.get('discovery') or {}}, style):
+            continue
         assets.append({'id':f"author:{profile['profile_id']}/{record['id']}@{record['revision']}",
                        'source_id':record['id'],'revision':record['revision'],'pose':pose_id,
                        'title':record.get('title'),'kind':record.get('kind'),'reuse_scope':record['reuse_scope'],
+                       'discovery':record.get('discovery') or {},
                        'registration':record.get('registration'),'content_bounds':record.get('content_bounds'),
                        'human_scale':record.get('human_scale'),
                        'resolved_payloads':[{'role':part.get('role'),
@@ -336,7 +354,7 @@ def clinician_request(*values):
 def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=None, include_author_assets=False,
           include_reference=False, category=None, action=None, story_role=None, medium=None, collection=None,
           maturity=None, limit=None, character_role=None, pose=None, asset_id=None, all_versions=False,
-          character_context=None, topic=None, system=None, patient_task=None):
+          character_context=None, topic=None, system=None, patient_task=None, style=None):
     policy = clinician_author_policy(workspace, series)
     if policy and (character_role or text or asset_id or character_context == 'generic'):
         profile, identity, library = policy
@@ -350,7 +368,8 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
                 or str(asset_id or '').startswith(f"author:{profile.get('profile_id')}/")):
             return author_character_query(workspace, profile, identity, library,
                                           pose=pose or clinician_pose_from_request(character_role, text, asset_id),
-                                          identifier=asset_id if str(asset_id or '').startswith('author:') else None)
+                                          identifier=asset_id if str(asset_id or '').startswith('author:') else None,
+                                          style=style)
     status = report(workspace, explicit)
     result = {**status, 'schema': 'med_autocast_asset_query/v1', 'library': 'external', 'count': 0, 'assets': []}
     if status['status'] != 'available':
@@ -367,6 +386,11 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
     for flag, value in [('--topic', topic), ('--system', system), ('--patient-task', patient_task)]:
         if value:
             command.extend([flag, str(value)])
+    if style:
+        query_script = root / 'tools/query_assets.py'
+        script_text = query_script.read_text(encoding='utf-8') if query_script.is_file() else ''
+        if "'style'" in script_text or "'--style'" in script_text:
+            command.extend(['--style', str(style)])
     if include_author_assets:
         command.append('--include-author-assets')
     if include_reference:
@@ -395,9 +419,11 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
                   [row.get('id'), row.get('source_id'), row.get('title')]),
             )
             return author_character_query(workspace, profile, identity, library,
-                                          pose=requested_pose)
+                                          pose=requested_pose, style=style)
         if policy:
             rows = [row for row in rows if not clinician_role(row)]
+        if style:
+            rows = [row for row in rows if _matches_style(row, style)]
         # Old companion queries may not filter authors: apply the owner boundary here too.
         selected_author = author_id(workspace, series)
         rows = [row for row in rows if include_author_assets
@@ -861,7 +887,7 @@ def main():
     parser.add_argument('--root', type=Path)
     parser.add_argument('--offline', action='store_true')
     for name in ['query', 'kind', 'scope', 'series', 'id', 'asset-id', 'project', 'category', 'motion-action',
-                 'story-role', 'medium', 'collection', 'maturity', 'character-role', 'pose', 'topic', 'system', 'patient-task']:
+                 'story-role', 'medium', 'style', 'collection', 'maturity', 'character-role', 'pose', 'topic', 'system', 'patient-task']:
         parser.add_argument('--' + name)
     parser.add_argument('--character-context', choices=['generic'],
                         help='启用作者医生默认策略时仍解析到作者私有形象；未启用时限定为公共通用范围')
@@ -883,7 +909,8 @@ def main():
                            character_role=getattr(args, 'character_role'), pose=args.pose,
                            asset_id=args.id, all_versions=args.all_versions,
                            character_context=getattr(args, 'character_context', None),
-                           topic=args.topic, system=args.system, patient_task=args.patient_task)
+                           topic=args.topic, system=args.system, patient_task=args.patient_task,
+                           style=args.style)
         elif args.action == 'animation-reference':
             result = animation_reference(workspace, explicit=args.root, text=args.query,
                                          series=args.series, action=args.motion_action,

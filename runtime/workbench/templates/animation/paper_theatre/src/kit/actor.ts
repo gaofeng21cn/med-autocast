@@ -266,7 +266,7 @@ export function actorTransition(
   };
 }
 
-function recordActorState(
+export function recordActorState(
   context: Partial<ShotContext> | undefined,
   actorId: string,
   assetId: string,

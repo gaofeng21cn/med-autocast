@@ -42,3 +42,8 @@
 完整离线安装可保存直接使用的WebP/AAC/FLAC与去重媒体。`status/query/use` 发现与当前核心索引、内容锁匹配的离线安装后使用其压缩版本；旧ID按来源映射到新revision，保留独立扩展名、哈希、坐标和当前镜头待审状态。项目复制仍独立，缓存清理不删除项目文件。
 
 源头写入与每日补漏由素材库统一保管。库根AGENTS.md规定压缩格式、原件保全和事实登记；底层archive完成一般/选题范围素材登记后自动通知素材库owner，私有作者材料继续留在作者库。日常prepare由repository_media全仓扫描直接写入的记录与媒体，自动整理为无损使用版、去重并更新引用；缺少用途或审查信息保留待补，其他处理继续。无需每个创作脚本重复实现压缩。
+
+## 多风格检索隔离与 2.5 头身 `puppet_rig` 骨架包（2026-12-07 增补）
+
+- **`--style` 检索隔离**：`media_asset_library.py query` 与 `mac-media-assets/tools/query_assets.py` 均支持 `--style <style_id>`（如 `--style papercut_theatre` 或 `--style paper_collage`）。历史未标 `style` 的 `paper-theatre` 存量条目在筛选时默认归为 `paper_collage`，避免多种风格在同一镜内误混。
+- **分层骨架双文件包（`puppet_rig`）**：2.5 头身分层人物以 `asset_bundle` + `discovery.medium: ["puppet_rig"]` 组合登记图集 PNG 与 `rig.json`；公共医学解剖/道具剪纸进入 `mac-media-assets`（标 `style: ["papercut_theatre"]`），作者专属角色骨架仍严格保留在 `assets/authors/<author_id>/library/`（`public_export: false`）。

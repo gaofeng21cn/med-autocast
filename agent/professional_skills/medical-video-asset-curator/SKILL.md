@@ -71,3 +71,8 @@ description: 保管、检索和策展医学代码动画的可复用纸件、环�
 - 试装发现素材不足以表达画面中的人物或物件关系时，优先检索复用或新创真正分层的透明组件，按实际可见内容 `visible_bounds` 与 `human_scale` 校准并入库；完整库包须在 `record.json` 写齐 `revision`、`entry`、`files`（含精确 `sha256`/`bytes`）与 `asset` 声明，并在 `catalog.json` 登记，确保 `paper_project.py library --use` 一次可用。
 - 每批实战提炼出的通用质感与表演原语及时沉淀到 `templates/animation/paper_theatre/src/kit/`（如 `contactShadow`、`landGroup`、`shotBreath`、`actor.ts` `drawForegroundDesk`、`rooms.ts` `drawCloseWallBackdrop`），并保持公共模板与公共资产库零作者私有绑定（作者私有主讲人形象与声线始终保持 `public_export: false`）。
 - 入库资产须标明适用景别与物理边界：半身表演图集须配无地板纯墙与实心贴底前景桌，严禁配带腿镂空桌；高举指墙类立绘限高墙挂图/白板远景慎用；手部特写组件仅限真实物理比例+物理接触镜头，严禁与抽象放大图解混拼。
+
+## 多风格检索隔离与 2.5 头身剪纸资产策展（2026-12-07）
+
+- **按 `--style` 检索不混用画风**：调用 `media_asset_library.py query` 时显式传 `--style papercut_theatre` 或 `--style paper_collage`；公共库未标 `style` 的历史水彩拼贴资产默认归入 `paper_collage`。
+- **新风格与双文件 `puppet_rig` 登记边界**：`dr_mie_papercut_desk_v1`、`dr_mie_papercut_fullbody_v1` 已按 `asset_bundle`（图集 PNG + `rig.json`）登记在私有作者库 `assets/authors/dr_mie/library/`（`public_export: false`）；无品牌公共剪纸构件（如 `airway_narrow_papercut_v1`、`airway_wide_papercut_v1`、`inhaler_papercut_v1`）登记在 `assets/paper-theatre/` 并同步至 `mac-media-assets`。

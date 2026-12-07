@@ -161,6 +161,17 @@ def prepare_model_text(value, definition, model_root=None):
     return value
 
 
+def resolve_voice_style_profile(author, style_id=None):
+    """Resolve optional style-specific voice overrides without altering legacy callers."""
+    if not style_id:
+        return None
+    voice = author.get("voice", {}) if isinstance(author, dict) else {}
+    profiles = voice.get("style_profiles", {})
+    if isinstance(profiles, dict) and isinstance(profiles.get(style_id), dict):
+        return profiles[style_id]
+    return None
+
+
 def synthesize(
     root,
     narration,
@@ -172,10 +183,11 @@ def synthesize(
     reference_override=None,
     language_override=None,
     author_profile_override=None,
-    gap_seconds=0.26,
+    gap_seconds=None,
     prompt_text_override=None,
     prompt_wav_override=None,
     skip_text_guard=False,
+    style_id=None,
 ):
     root = Path(root).resolve()
     output = Path(output).resolve()
@@ -199,6 +211,14 @@ def synthesize(
     backend = select_audio_backend(author, backends)
     spec = expand(backends["audio"][backend])
     voice = author.get("voice", {})
+    style_profile = resolve_voice_style_profile(author, style_id)
+    effective_gap = (
+        float(gap_seconds)
+        if gap_seconds is not None
+        else float(style_profile["gap_seconds"])
+        if style_profile and "gap_seconds" in style_profile
+        else 0.26
+    )
 
     def locate(v):
         return str((root / Path(v).expanduser()).resolve())
@@ -206,14 +226,31 @@ def synthesize(
     settings = {
         "backend": backend,
         "definition": spec["definition"],
-        "direction": direction_override or voice.get("direction", "平静、自然、清晰"),
+        "direction": (
+            direction_override
+            or (style_profile.get("direction") if style_profile else None)
+            or voice.get("direction", "平静、自然、清晰")
+        ),
         "language": language_override or voice.get("language", "zh"),
         "seed": 1601,
     }
+    if style_profile and style_profile.get("baseline_id"):
+        settings["baseline_id"] = style_profile["baseline_id"]
     if spec["definition"] == "voxcpm_2":
         runtime = Path(locate(spec["root"]))
         model = Path(locate(spec["model_root"]))
         rt_profile = dict(spec.get("runtime_profile", {}))
+        if style_profile and "cfg_value" in style_profile:
+            rt_profile["cfg_value"] = float(style_profile["cfg_value"])
+        pitch_shift_ratio = (
+            float(style_profile.get("pitch_shift_ratio", 1.0))
+            if style_profile
+            else 1.0
+        )
+        if abs(pitch_shift_ratio - 1.0) > 1e-4:
+            if not 0.5 <= pitch_shift_ratio <= 2.0:
+                raise ValueError(f"pitch_shift_ratio 超出安全范围 [0.5, 2.0]: {pitch_shift_ratio}")
+            settings["pitch_shift_ratio"] = pitch_shift_ratio
         prompt_text_val = (
             prompt_text_override
             if prompt_text_override is not None
@@ -401,7 +438,7 @@ def synthesize(
     # A second inline implementation had drifted from narration_splice.join;
     # fixes made there therefore did not necessarily reach fresh synthesis.
     rate = 24000
-    if not 0 <= gap_seconds <= 3:
+    if not 0 <= effective_gap <= 3:
         raise ValueError("声段停顿须在 0 到 3 秒之间")
     source_paths = [Path(b["audio"]) for b in records]
     for b, path in zip(records, source_paths):
@@ -410,7 +447,7 @@ def synthesize(
     with tempfile.TemporaryDirectory(prefix="mac-track-", dir=output) as tmp:
         raw = Path(tmp) / "narration.wav"
         splice_report = join(source_paths, raw, rate=rate,
-                             gap_ms=round(gap_seconds * 1000),
+                             gap_ms=round(effective_gap * 1000),
                              lead_ms=320, tail_ms=700)
         for b, row in zip(records, splice_report):
             b["start"] = row["placed_at"]
@@ -453,7 +490,7 @@ def synthesize(
     result["splice"] = {
         "schema": "narration_splice/v2",
         "policy": "resample_correctly_preserve_all_source_samples",
-        "gap_seconds": round(gap_seconds, 6),
+        "gap_seconds": round(effective_gap, 6),
         "lead_seconds": 0.32,
         "tail_seconds": 0.7,
         "takes": splice_report,
@@ -498,8 +535,18 @@ def main():
     p.add_argument("--beat", action="append")
     p.add_argument("--force", action="store_true")
     p.add_argument("--skip-text-guard", action="store_true")
+    p.add_argument("--style-id")
     a = p.parse_args()
-    r = synthesize(a.workspace, a.narration, a.output, a.series, a.beat, a.force, skip_text_guard=a.skip_text_guard)
+    r = synthesize(
+        a.workspace,
+        a.narration,
+        a.output,
+        a.series,
+        a.beat,
+        a.force,
+        skip_text_guard=a.skip_text_guard,
+        style_id=a.style_id,
+    )
     print(
         json.dumps(
             {k: r[k] for k in ["backend", "duration", "generated", "reused", "audio"]},

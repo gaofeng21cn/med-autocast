@@ -16,6 +16,20 @@ import yaml
 REPOSITORY = 'https://github.com/gaofeng21cn/mac-media-assets.git'
 NOTE = '资产库提供可选起点；按当前故事适配、替换或新创，未完成当前镜头审查。'
 ANIMATION_REFERENCE_NOTE = '动作库只提供可复用下限；当前镜头、风格、节奏和新效果仍由 MAC 自主设计。'
+VISUAL_STYLES = {'papercut_theatre', 'paper_collage'}
+AUDIO_KINDS = {'audio', 'music_score'}
+AUDIO_CATEGORIES = {'sfx', 'bgm'}
+
+
+def _supports_flag(script_text, flag):
+    bare = flag.lstrip('-')
+    return any(token in script_text for token in (f"'{bare}'", f'"{bare}"', f"'{flag}'", f'"{flag}"'))
+
+
+def _effective_query_style(style, *, kind=None, category=None):
+    if style in VISUAL_STYLES and (kind in AUDIO_KINDS or category in AUDIO_CATEGORIES):
+        return 'shared_audio'
+    return style
 
 
 def _resolve_opl_bin():
@@ -282,7 +296,7 @@ def clinician_pose_from_request(*values):
     return None
 
 
-def _matches_style(row, style):
+def _matches_style(row, style, *, allow_shared_audio=False):
     if not style:
         return True
     styles = (row.get('discovery') or {}).get('style')
@@ -291,7 +305,9 @@ def _matches_style(row, style):
     elif isinstance(styles, list) and styles:
         values = [str(item).strip() for item in styles if str(item).strip()]
     else:
-        values = ['paper_collage']
+        values = ['shared_audio'] if row.get('kind') in AUDIO_KINDS else ['paper_collage']
+    if allow_shared_audio and row.get('kind') in AUDIO_KINDS and style in VISUAL_STYLES and 'shared_audio' in values:
+        return True
     return style in values
 
 
@@ -354,7 +370,8 @@ def clinician_request(*values):
 def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=None, include_author_assets=False,
           include_reference=False, category=None, action=None, story_role=None, medium=None, collection=None,
           maturity=None, limit=None, character_role=None, pose=None, asset_id=None, all_versions=False,
-          character_context=None, topic=None, system=None, patient_task=None, style=None):
+          character_context=None, topic=None, system=None, patient_task=None, style=None,
+          pack=None, pair_group=None, state_role=None, layering=None, usable_for=None):
     policy = clinician_author_policy(workspace, series)
     if policy and (character_role or text or asset_id or character_context == 'generic'):
         profile, identity, library = policy
@@ -383,14 +400,16 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
                         ('--character-role', character_role), ('--pose', pose), ('--id', asset_id)]:
         if value:
             command.extend([flag, str(value)])
-    for flag, value in [('--topic', topic), ('--system', system), ('--patient-task', patient_task)]:
-        if value:
+    query_script = root / 'tools/query_assets.py'
+    script_text = query_script.read_text(encoding='utf-8', errors='ignore') if query_script.is_file() else ''
+    effective_style = _effective_query_style(style, kind=kind, category=category)
+    for flag, value in [
+        ('--topic', topic), ('--system', system), ('--patient-task', patient_task),
+        ('--pack', pack), ('--pair-group', pair_group), ('--state-role', state_role),
+        ('--layering', layering), ('--usable-for', usable_for), ('--style', effective_style),
+    ]:
+        if value and _supports_flag(script_text, flag):
             command.extend([flag, str(value)])
-    if style:
-        query_script = root / 'tools/query_assets.py'
-        script_text = query_script.read_text(encoding='utf-8') if query_script.is_file() else ''
-        if "'style'" in script_text or "'--style'" in script_text:
-            command.extend(['--style', str(style)])
     if include_author_assets:
         command.append('--include-author-assets')
     if include_reference:
@@ -423,7 +442,8 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
         if policy:
             rows = [row for row in rows if not clinician_role(row)]
         if style:
-            rows = [row for row in rows if _matches_style(row, style)]
+            allow_shared_audio = (kind in AUDIO_KINDS or category in AUDIO_CATEGORIES)
+            rows = [row for row in rows if _matches_style(row, style, allow_shared_audio=allow_shared_audio)]
         # Old companion queries may not filter authors: apply the owner boundary here too.
         selected_author = author_id(workspace, series)
         rows = [row for row in rows if include_author_assets
@@ -434,10 +454,12 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
                     and row.get('curation', {}).get('status') not in {'needs_rebuild', 'superseded'}]
         for row in rows:
             cached = {part['path']: part.get('resolved_path') for part in row.get('storage', {}).get('files', [])}
-            row['resolved_payloads'] = [{'role': item.get('role'),
-                                        'path': cached.get(item['path']) or str(confined(root, item['path'])),
-                                        'exists': bool(cached.get(item['path'])) or confined(root, item['path']).is_file()}
-                                       for item in row.get('payload', [])]
+            resolved_paths = []
+            for item in row.get('payload', []):
+                resolved = cached.get(item['path'])
+                candidate = Path(resolved) if resolved else confined(root, item['path'])
+                resolved_paths.append({'role': item.get('role'), 'path': str(candidate), 'exists': candidate.is_file()})
+            row['resolved_payloads'] = resolved_paths
         result.update(assets=rows, count=len(rows))
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         result.update(status='diagnostic', diagnostic=type(error).__name__)
@@ -445,7 +467,7 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
 
 
 def animation_reference(workspace, *, explicit=None, text=None, series=None, action=None,
-                        story_role=None, medium=None, collection=None, limit=None):
+                        story_role=None, medium=None, collection=None, limit=None, style=None):
     """Return ranked animation starting points without narrowing creative choice.
 
     This is deliberately a read-only convenience layer over the exact external
@@ -465,7 +487,7 @@ def animation_reference(workspace, *, explicit=None, text=None, series=None, act
         'creative_ceiling': 'open',
         'note': ANIMATION_REFERENCE_NOTE,
         'query': {'text': text, 'series': series, 'action': action,
-                  'story_role': story_role, 'medium': medium, 'collection': collection},
+                  'story_role': story_role, 'medium': medium, 'collection': collection, 'style': style},
         'candidates': [], 'quality_debt': [], 'next_steps': [
             '查看候选的 resolved_payloads、动作样例和当前限制',
             '需要复用时用精确 ID 执行 media_asset_library use',
@@ -490,7 +512,7 @@ def animation_reference(workspace, *, explicit=None, text=None, series=None, act
     for kind, priority, role in requests:
         found = query(workspace, explicit=explicit, text=text, kind=kind, series=series,
                       action=action, story_role=story_role, medium=medium,
-                      collection=collection)
+                      collection=collection, style=style)
         if found.get('status') != 'available':
             result['quality_debt'].append({'kind': kind, 'diagnostic': found.get('diagnostic', found.get('status'))})
             continue
@@ -518,18 +540,30 @@ def animation_reference(workspace, *, explicit=None, text=None, series=None, act
 
 def collections(workspace, explicit=None):
     status = report(workspace, explicit)
-    result = {**status, 'assemblies': [], 'event_kits': [], 'audio': [], 'blocks_production': False}
+    result = {**status, 'assemblies': [], 'event_kits': [], 'audio': [], 'packs': [], 'papercut_coverage': None, 'blocks_production': False}
     if status['status'] != 'available':
         return result
     root = Path(status['repo'])
     for path, key, field in [('assemblies.json', 'assemblies', 'assemblies'),
-                             ('event-kits.json', 'event_kits', 'kits'), ('audio.json', 'audio', 'assets')]:
+                             ('event-kits.json', 'event_kits', 'kits'),
+                             ('audio.json', 'audio', 'assets'),
+                             ('packs.json', 'packs', 'packs')]:
         source = root / 'collections' / path
         if source.is_file():
             try:
                 result[key] = json.loads(source.read_text()).get(field, [])
             except (OSError, ValueError):
                 result.setdefault('quality_debt', []).append('集合登记不可读：' + path)
+    coverage = root / 'collections/papercut-coverage.json'
+    if coverage.is_file():
+        try:
+            data = json.loads(coverage.read_text())
+            result['papercut_coverage'] = {
+                'style_contract': data.get('style_contract'),
+                'summary': data.get('summary'),
+            }
+        except (OSError, ValueError):
+            result.setdefault('quality_debt', []).append('集合登记不可读：papercut-coverage.json')
     return result
 
 
@@ -909,7 +943,8 @@ def main():
     parser.add_argument('--root', type=Path)
     parser.add_argument('--offline', action='store_true')
     for name in ['query', 'kind', 'scope', 'series', 'id', 'asset-id', 'project', 'category', 'motion-action',
-                 'story-role', 'medium', 'style', 'collection', 'maturity', 'character-role', 'pose', 'topic', 'system', 'patient-task']:
+                 'story-role', 'medium', 'style', 'collection', 'maturity', 'character-role', 'pose', 'topic',
+                 'system', 'patient-task', 'pack', 'pair-group', 'state-role', 'layering', 'usable-for']:
         parser.add_argument('--' + name)
     parser.add_argument('--character-context', choices=['generic'],
                         help='启用作者医生默认策略时仍解析到作者私有形象；未启用时限定为公共通用范围')
@@ -932,12 +967,13 @@ def main():
                            asset_id=args.id, all_versions=args.all_versions,
                            character_context=getattr(args, 'character_context', None),
                            topic=args.topic, system=args.system, patient_task=args.patient_task,
-                           style=args.style)
+                           style=args.style, pack=args.pack, pair_group=args.pair_group,
+                           state_role=args.state_role, layering=args.layering, usable_for=args.usable_for)
         elif args.action == 'animation-reference':
             result = animation_reference(workspace, explicit=args.root, text=args.query,
                                          series=args.series, action=args.motion_action,
                                          story_role=args.story_role, medium=args.medium,
-                                         collection=args.collection, limit=args.limit)
+                                         collection=args.collection, limit=args.limit, style=args.style)
         elif args.action == 'collections':
             result = collections(workspace, args.root)
         elif args.action == 'character-coverage':

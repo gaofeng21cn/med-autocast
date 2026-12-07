@@ -1,7 +1,9 @@
 import type { Stage } from "./stage";
 import type { Beat, ShotContext } from "./types";
-import { actorCadence, recordActorState, type CueSpan } from "./actor";
+import { actorCadence, recordActorState, resolveShotCues, type CueSpan } from "./actor";
 import { clamp, mix } from "./motion";
+
+export type PuppetMouthViseme = "closed" | "softOpen" | "midOpen";
 
 export type PuppetPartRect = {
   x: number;
@@ -55,6 +57,11 @@ export type PuppetRigSpec = {
     focus?: string;
     warm?: string;
   };
+  mouthVisemes?: {
+    closed: string;
+    softOpen: string;
+    midOpen: string;
+  };
   forearmNearVariants: {
     rest: string;
     open_palm?: string;
@@ -80,6 +87,7 @@ export type PuppetBeat = {
   armFarForearmRot?: number;
   transition?: number; // seconds, default 0.55
   blinkOnShift?: boolean;
+  speaking?: boolean;
   event?: string;
 };
 
@@ -90,6 +98,7 @@ export type PuppetSolvedPose = {
   forearmNearPart: string;
   forearmFarPart: string;
   isBlinking: boolean;
+  viseme?: PuppetMouthViseme;
   torsoX: number;
   torsoY: number;
   torsoRot: number;
@@ -357,7 +366,41 @@ export function solvePuppetPose(
   }
   const mood: PuppetMood = uHead >= 0.35 ? (active.mood ?? "neutral") : (prev.mood ?? "neutral");
   const isBlinking = env > 0.35 && (shiftBlink || (mood !== "warm" && cad.blink01 > 0.55));
-  const headPart = isBlinking ? rig.expressions.blink : resolveMoodPart(rig, mood);
+  const moodPart = resolveMoodPart(rig, mood);
+  let headPart = isBlinking ? rig.expressions.blink : moodPart;
+  let viseme: PuppetMouthViseme | undefined;
+
+  if (rig.mouthVisemes) {
+    viseme = "closed";
+    const localCues = resolveShotCues(opts.cues, opts.spanOrBeat);
+    const inCueSpeech = localCues.some(
+      (q) => sampleT >= q.start + 0.04 && sampleT <= q.end - 0.06,
+    );
+    const isSpeaking = active.speaking !== undefined ? active.speaking : inCueSpeech;
+    if (!isBlinking && env > 0.35 && isSpeaking) {
+      const cycle: readonly PuppetMouthViseme[] = [
+        "softOpen",
+        "midOpen",
+        "softOpen",
+        "midOpen",
+        "closed",
+        "softOpen",
+        "midOpen",
+      ];
+      const seedOffset = Math.abs(Math.trunc(opts.seed ?? 37)) % cycle.length;
+      const step = Math.floor(Math.max(0, sampleT) * 6) + seedOffset;
+      const picked = cycle[((step % cycle.length) + cycle.length) % cycle.length];
+      const candidate = rig.mouthVisemes[picked];
+      if (candidate && rig.parts[candidate]) {
+        viseme = picked;
+        if (picked !== "closed") {
+          headPart = candidate;
+        } else if (mood === "neutral") {
+          headPart = candidate;
+        }
+      }
+    }
+  }
 
   return {
     mood,
@@ -366,6 +409,7 @@ export function solvePuppetPose(
     forearmNearPart,
     forearmFarPart,
     isBlinking,
+    ...(viseme !== undefined ? { viseme } : {}),
     torsoX,
     torsoY,
     torsoRot,

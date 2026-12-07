@@ -173,6 +173,34 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(reused["quality_debt"], ["baked halo"])
         self.assertEqual((self.project / "asset_manifest.json").read_bytes(), before)
 
+    def test_bundle_propagates_human_scale_and_defaults_non_image_parts(self):
+        atlas = self.workspace / "atlas.png"
+        atlas.write_bytes(b"png-atlas")
+        rig = self.workspace / "rig.json"
+        rig.write_text('{"version": 1}', encoding="utf-8")
+        human_scale = {"height_cm": 96, "calibration": {"status": "calibrated"}}
+        archived = library.archive(
+            self.root,
+            {
+                "id": "dr_mie_papercut_test_v1",
+                "kind": "image",
+                "entry": "files/atlas.png",
+                "human_scale": human_scale,
+                "asset_bundle": [
+                    {"asset_id": "dr_mie_papercut_test_v1", "path": "files/atlas.png", "medical": False, "requires_alpha": True},
+                    {"asset_id": "dr_mie_papercut_test_v1_rig", "path": "files/rig.json"},
+                ],
+            },
+            [{"source": atlas, "path": "files/atlas.png"}, {"source": rig, "path": "files/rig.json"}],
+        )
+        library.reuse(self.workspace, self.root, self.project, archived["id"], archived["revision"])
+        rows = {row["asset_id"]: row for row in library.read(self.project / "asset_manifest.json")["assets"]}
+        atlas_row = rows["dr_mie_papercut_test_v1__dr_mie_papercut_test_v1"]
+        rig_row = rows["dr_mie_papercut_test_v1__dr_mie_papercut_test_v1_rig"]
+        self.assertEqual(atlas_row["human_scale"], human_scale)
+        self.assertIs(rig_row["medical"], False)
+        self.assertIs(rig_row["requires_alpha"], False)
+
 
 if __name__ == "__main__":
     unittest.main()

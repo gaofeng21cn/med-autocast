@@ -40,7 +40,7 @@
 
 走路、对坐、翻页和入袋先试装动作结果。座椅随身体朝向，脚底和家具共用地面，纸件按实际开口对齐并在脱离遮挡后显字。缺连续步态可用完整姿态接剪或用实际物件表现进展。见初稿质量经验与前置检查。
 
-优先沿用用户在 workflow input 的 `style_selection`；没有显式选择时才读取系列作者档案和 `animation_style_registry.json` 默认值（当前新集默认为 `papercut_theatre` 立体多层剪纸剧场 + `2.5` 头身剪纸偶 + V4 轻亮卡通声线 + `6–10` 镜 `55–65s` 节奏；存量 `paper_collage` 兼容保留）。涉主角舞台在近景优先用 `drawPapercutCloseClinicRoom`（无地板纯墙）+ `drawPapercutDesk` 实心前景桌，全身用 `drawPapercutClinicFullRoom` + 四腿落地矮桌与分离式双手/折肘指卡规则；按 `--style` 检索公共与作者库避免混风。把 `style_id`（艺术语言）和 `renderer`（实现后端）分开。未知风格先保留原请求、设计视觉处理并记录能力债务，不因目录不认识该值而退回默认风格或停止导演工作。
+优先沿用用户在 workflow input 的 `style_selection`；没有显式选择时才读取系列作者档案和 `animation_style_registry.json` 默认值（当前新集默认为 `papercut_theatre` 立体多层剪纸剧场 + `2.5` 头身剪纸偶 + V4 轻亮卡通声线 + `6–10` 镜 `55–65s` 五幕节奏；存量 `paper_collage` 兼容保留）。涉主角舞台在近景优先用 `drawPapercutCloseClinicRoom`（无地板纯墙）+ `drawPapercutDesk` 实心前景桌（`read_down -> open_palm` 禁用竖拳，借 `clipBottomY` 藏远拳），全身用 `drawPapercutClinicFullRoom` + 四腿落地矮桌、用 `armFarUpperRot` 下放远侧紫表臂至胯侧，与 `-26°..-28°` 指卡单臂拉开 `>=120px` 垂直分离，桌右小立牌落于裸露桌面并带梯形底座；道具对照撤除圆盘与外部白框直接踩实木桌面配立体剪纸文字；错落反例双卡首帧同显；按 `--style` 检索公共与作者库避免混风。把 `style_id`（艺术语言）和 `renderer`（实现后端）分开。未知风格先保留原请求、设计视觉处理并记录能力债务，不因目录不认识该值而退回默认风格或停止导演工作。
 
 执行入口及质量边界见 `agent/professional_skills/medical-video-director/SKILL.md`、`agent/knowledge/domain_boundary.md`。
 

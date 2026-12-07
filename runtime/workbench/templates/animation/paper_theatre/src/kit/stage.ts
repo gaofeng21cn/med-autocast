@@ -15,12 +15,17 @@ export class Stage {
     readonly height = 720,
   ) {}
   async load(list: Asset[]) {
+    const imageExtRe = /\.(png|jpe?g|webp|gif|svg|avif)(?:$|[?#])/i;
     await Promise.all(
       list.map(
         (a) =>
           new Promise<void>((resolve, reject) => {
-            const im = new Image();
             this.assets[a.asset_id] = a;
+            if (!a.path || !imageExtRe.test(a.path)) {
+              resolve();
+              return;
+            }
+            const im = new Image();
             im.onload = () => {
               this.images[a.asset_id] = im;
               const c = document.createElement("canvas");
@@ -203,6 +208,7 @@ export class Stage {
     options: {
       align?: CanvasTextAlign;
       weight?: number;
+      font?: string;
       screen?: boolean;
       /**
        * Optional explicit local region. Low-level text remains available for
@@ -217,7 +223,8 @@ export class Stage {
     const g = this.g;
     g.save();
     g.shadowColor = "transparent";
-    g.font = `${options.weight || 600} ${size}px "Kaiti SC","STKaiti",serif`;
+    const fontStack = options.font || '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",sans-serif';
+    g.font = `${options.weight || 600} ${size}px ${fontStack}`;
     g.textAlign = options.align || "center";
     g.textBaseline = "middle";
     g.fillStyle = color;

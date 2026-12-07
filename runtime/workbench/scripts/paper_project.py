@@ -303,10 +303,12 @@ def adopt(a):
     if beats and len(beats) != len(score["shots"]):
         c["beat_shots"] = {}
     save(p / "project.json", c)
-    register(a.workspace, p, c)
+    no_register = bool(getattr(a, "no_register", False))
+    if not no_register:
+        register(a.workspace, p, c)
     return {
         "project": str(p),
-        "registered": True,
+        "registered": not no_register,
         "series": a.series,
         "episode": a.episode,
     }
@@ -1696,6 +1698,7 @@ def main():
         s.add_argument("--style-id", help="单集风格选择；未知风格保留并交给导演/Review 判断")
         s.add_argument("--renderer", help="单集 renderer 选择；未激活后端不阻断前置工作")
         s.add_argument("--style-profile-ref")
+        s.add_argument("--no-register", action="store_true", help="初始化或纳管独立沙盒工程，不写入或修改全局 workbench.yaml")
     sub.add_parser("inspect")
     s = sub.add_parser("revise")
     s.add_argument("--from-project", type=Path, required=True, help="明确源工程；独立复制可编辑文件，不使用硬链接")

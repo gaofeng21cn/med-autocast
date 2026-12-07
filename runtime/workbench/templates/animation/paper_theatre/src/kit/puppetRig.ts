@@ -76,6 +76,8 @@ export type PuppetBeat = {
   lean?: number; // extra torso radians
   armNearUpperRot?: number;
   armNearForearmRot?: number;
+  armFarUpperRot?: number;
+  armFarForearmRot?: number;
   transition?: number; // seconds, default 0.55
   blinkOnShift?: boolean;
   event?: string;
@@ -246,8 +248,8 @@ function resolveTargets(
     headRot: base.headRot * dir,
     armNearUpperRot: beat.armNearUpperRot ?? base.armNearUpperRot * dir,
     armNearForearmRot: beat.armNearForearmRot ?? base.armNearForearmRot * dir,
-    armFarUpperRot: base.armFarUpperRot * dir,
-    armFarForearmRot: base.armFarForearmRot * dir,
+    armFarUpperRot: beat.armFarUpperRot ?? base.armFarUpperRot * dir,
+    armFarForearmRot: beat.armFarForearmRot ?? base.armFarForearmRot * dir,
     gazeAngle: clamp(beat.gaze ?? 0, -1, 1) * 0.08,
     headTilt: beat.headTilt ?? 0,
     lean: beat.lean ?? 0,

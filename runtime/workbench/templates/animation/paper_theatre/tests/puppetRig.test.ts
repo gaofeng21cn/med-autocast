@@ -348,3 +348,24 @@ test("drawPuppetRig supports static grounded lowerBody and sourceFacesRight sign
   // Preset torsoRot flips sign when sourceFacesRight=true (-0.035 * -1 = +0.035)
   assert.ok(res.torsoRot > 0);
 });
+
+test("solvePuppetPose supports per-beat armFarUpperRot and armFarForearmRot overrides", async (t) => {
+  const mod = await loadPuppetModule();
+  if (!mod) {
+    t.skip("缺少 esbuild，跳过 puppetRig 打包单测");
+    return;
+  }
+  const rig = makeSampleRig() as any;
+  rig.sourceFacesRight = true;
+  const beats = [
+    { at: 0, mood: "neutral", gesture: "rest", armFarUpperRot: 0.44, armFarForearmRot: -0.18 },
+    { at: 1.5, mood: "warm", gesture: "point_card", armNearUpperRot: -1.35, armNearForearmRot: 0.75, armFarUpperRot: 0.44, armFarForearmRot: 0.08, transition: 0.4 },
+  ];
+  const p0 = mod.solvePuppetPose(0.2, rig, beats, { spanOrBeat: 8.0, seed: 81 });
+  assert.ok(Math.abs(p0.armFarUpperRot - 0.44) < 0.05, `expected armFarUpperRot ~0.44, got ${p0.armFarUpperRot}`);
+  assert.ok(Math.abs(p0.armFarForearmRot - (-0.18)) < 0.05, `expected armFarForearmRot ~-0.18, got ${p0.armFarForearmRot}`);
+
+  const p1 = mod.solvePuppetPose(2.5, rig, beats, { spanOrBeat: 8.0, seed: 81 });
+  assert.ok(Math.abs(p1.armFarUpperRot - 0.44) < 0.05);
+  assert.ok(Math.abs(p1.armFarForearmRot - 0.08) < 0.05);
+});

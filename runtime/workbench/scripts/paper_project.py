@@ -2,7 +2,8 @@
 """One local project entry: existing creative code remains the director's source."""
 
 from __future__ import annotations
-import argparse, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile, time, uuid
+from _opl_file_hash import sha256_file
 from pathlib import Path
 import yaml
 from workbench_config import load_author_profile
@@ -113,11 +114,12 @@ def story_source_for(workspace: Path, series_id: str, episode_id: str, *, workbe
 
 
 def sha(p):
-    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    return sha256_file(Path(p))
 
 
 def stamp():
-    return time.strftime("%Y%m%dT%H%M%S") + "-" + str(time.time_ns() % 1000000)
+    # Distinguish history/output paths even when retries share a clock tick.
+    return time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex
 
 
 def safe_id(s):
@@ -1598,10 +1600,9 @@ def package(a):
         # Human-facing latest-only publish folders contain the media and copy.
         # Review evidence lives in deliveries; never write relative links to
         # files that exist only in that internal record from the public folder.
+        final_record = target
         artifact_record = target if internal_export else loc['record']
-        # Manifest references resolve from the installed record, which is
-        # separate from the user's video/subtitle directory for latest-only.
-        relative = lambda file: os.path.relpath(file, artifact_record)
+        relative = lambda file: os.path.relpath(file, final_record)
         result = {**r, 'schema': 'paper_review_delivery/v1', 'series_id': c['series_id'],
                   'episode_id': c['episode_id'], 'project': str(p),
                   'production_version': p.name, 'video': relative(target / 'video.mp4'),

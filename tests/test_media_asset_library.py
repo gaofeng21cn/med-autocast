@@ -905,6 +905,116 @@ class MediaCompanionTests(unittest.TestCase):
         self.assertEqual(bgm_args['style'], 'shared_audio')
         self.assertEqual([a['id'] for a in res_bgm['assets']], ['paper:bgm@1'])
 
+    def test_papercut_coverage_repo_defaults_exclusively_to_papercut_and_shared_audio(self):
+        import init_workbench
+        import yaml
+        fresh_ws = self.base / 'fresh-workbench'
+        fresh_ws.mkdir()
+        (fresh_ws / 'workbench.yaml').write_text('schema: medical_video_workbench/v2\n')
+        init_workbench._ensure_asset_library_config(fresh_ws)
+        init_cfg = yaml.safe_load((fresh_ws / 'workbench.yaml').read_text())
+        self.assertEqual(init_cfg['asset_library']['default_style'], 'papercut_theatre')
+        self.assertEqual(init_cfg['asset_library']['allowed_styles'], ['papercut_theatre', 'shared_audio'])
+        self.assertFalse(init_cfg['asset_library']['allow_legacy_collage'])
+
+        (self.repo / 'collections/papercut-coverage.json').write_text(json.dumps({
+            'style_contract': {'style_id': 'papercut_theatre'},
+            'summary': {'total_slots': 129, 'covered_slots': 129},
+        }))
+        legacy = {**self.row, 'discovery': {'style': ['paper_collage']}}
+        papercut = {**self.row, 'id': 'paper:cutout@1', 'source_id': 'cutout',
+                    'discovery': {'style': ['papercut_theatre']}, 'payload': []}
+        audio = {**self.row, 'id': 'paper:sfx@1', 'kind': 'audio', 'source_id': 'sfx',
+                 'discovery': {'style': ['shared_audio']}, 'payload': []}
+        (self.repo / 'catalog/assets.jsonl').write_text('\n'.join(map(json.dumps, [legacy, papercut, audio])))
+        # Even when workbench.yaml omits style keys, papercut-coverage.json enforces papercut_theatre by default.
+        local.write(self.workspace / 'workbench.yaml', {'asset_library': {'root': str(self.repo)}})
+        self.assertEqual([r['id'] for r in companion.query(self.workspace)['assets']], [papercut['id']])
+        self.assertEqual([r['id'] for r in companion.query(self.workspace, kind='audio')['assets']], [audio['id']])
+        blocked = companion.use(self.workspace, self.project, legacy['id'])
+        self.assertEqual(blocked['status'], 'not_imported')
+        self.assertIn('--include-legacy', blocked['quality_debt'][0])
+        self.assertEqual(companion.query(self.workspace, style='paper_collage', include_legacy=True)['count'], 1)
+
+    def test_use_fetches_runtime_only_and_skips_missing_qa_sample_sheets(self):
+        runtime_img = self.base / 'cutout.webp'
+        runtime_img.write_bytes(b'lossless papercut cutout webp')
+        sample_jpg = self.base / 'contact.jpg'
+        sample_jpg.write_bytes(b'qa review contact sheet jpg that must not be downloaded')
+        usage_md = self.base / 'usage.md'
+        usage_md.write_text('# Clinical usage\n')
+        archived = local.archive(
+            self.repo,
+            {
+                'id': 'cough_cutout_papercut_v1',
+                'kind': 'medical_cutout',
+                'entry': 'files/cutout.webp',
+                'reuse_scope': {'kind': 'general'},
+                'discovery': {'style': ['papercut_theatre']},
+                'delivery': {'policy': 'webp-exact-flac-verified-v2', 'encoding_review': 'lossless_verified'},
+                'asset': {
+                    'asset_id': 'cough_cutout_papercut_v1',
+                    'path': 'files/cutout.webp',
+                    'medical': True,
+                    'status': 'approved_direct_use',
+                    'visual_review': {'status': 'passed'},
+                },
+            },
+            [
+                {'source': str(runtime_img), 'path': 'files/cutout.webp', 'role': 'payload'},
+                {'source': str(usage_md), 'path': 'evidence/usage.md', 'role': 'evidence'},
+                {'source': str(sample_jpg), 'path': 'samples/contact.jpg', 'role': 'sample'},
+            ],
+        )
+        record = local.read(self.repo / archived['record'])
+        pkg_dir = Path(archived['record']).parent
+        row = {
+            'id': 'paper:cough_cutout_papercut_v1@' + record['revision'],
+            'source_id': 'cough_cutout_papercut_v1',
+            'revision': record['revision'],
+            'kind': 'medical_cutout',
+            'portable_record': archived['record'],
+            'portable_record_sha256': local.digest(self.repo / archived['record']),
+            'reuse_scope': {'kind': 'general'},
+            'discovery': {'style': ['papercut_theatre']},
+            'delivery': {'policy': 'webp-exact-flac-verified-v2', 'encoding_review': 'lossless_verified'},
+            'review_boundary': {'admission': 'reusable_candidate'},
+            'payload': [{**item, 'path': str(pkg_dir / item['path'])} for item in record['files']],
+        }
+        (self.repo / 'catalog/assets.jsonl').write_text(json.dumps(row) + '\n')
+        # Simulate pure papercut-studio offline pack: runtime + evidence exist locally, sample JPG is absent.
+        (self.repo / pkg_dir / 'samples/contact.jpg').unlink()
+        fetch_marker = self.base / 'store_called.json'
+        (self.repo / 'tools/media_store.py').write_text(
+            'import json, sys\nfrom pathlib import Path\n'
+            "assert '--runtime-only' in sys.argv\n"
+            f'Path({str(fetch_marker)!r}).write_text(json.dumps(sys.argv[1:]))\n'
+            + 'print(' + repr(json.dumps({
+                'resolved': {
+                    str(pkg_dir / 'files/cutout.webp'): str(runtime_img),
+                    str(pkg_dir / 'evidence/usage.md'): str(usage_md),
+                }
+            })) + ')\n'
+        )
+        local.write(self.workspace / 'workbench.yaml', {'asset_library': {'root': str(self.repo)}})
+        offline_import = companion.use(self.workspace, self.project, row['id'])
+        self.assertEqual(offline_import['status'], 'copied_and_verified')
+        self.assertFalse(fetch_marker.exists(), 'papercut-studio offline pack should require zero store fetches')
+        self.assertEqual(Path(offline_import['entry']).read_bytes(), b'lossless papercut cutout webp')
+
+        # Now simulate catalog-only install: runtime files absent in repo -> auto-fetches with --runtime-only.
+        (self.repo / pkg_dir / 'files/cutout.webp').unlink()
+        (self.repo / pkg_dir / 'evidence/usage.md').unlink()
+        shutil.rmtree(self.workspace / 'assets', ignore_errors=True)
+        project2 = self.workspace / 'productions/s/e2'
+        project2.mkdir(parents=True)
+        local.write(project2 / 'project.json', {'series_id': 's', 'episode_id': 'e2'})
+        local.write(project2 / 'asset_manifest.json', {'assets': []})
+        online_import = companion.use(self.workspace, project2, row['id'])
+        self.assertEqual(online_import['status'], 'copied_and_verified')
+        self.assertIn('--runtime-only', local.read(fetch_marker))
+        self.assertFalse((Path(online_import['directory']) / 'samples/contact.jpg').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

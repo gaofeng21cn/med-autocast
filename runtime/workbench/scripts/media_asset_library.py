@@ -308,6 +308,20 @@ def _row_styles(row):
     return set(values)
 
 
+def _effective_style_spec(root, spec):
+    if (root and (Path(root) / 'collections/papercut-coverage.json').is_file()
+            and spec.get('default_style') is None
+            and spec.get('allowed_styles') is None
+            and spec.get('allow_legacy_collage') is None):
+        return {
+            **spec,
+            'default_style': 'papercut_theatre',
+            'allowed_styles': ['papercut_theatre', 'shared_audio'],
+            'allow_legacy_collage': False,
+        }
+    return spec
+
+
 def _matches_style(row, style):
     return not style or style in _row_styles(row)
 
@@ -406,7 +420,7 @@ def query(workspace, *, explicit=None, text=None, kind=None, scope=None, series=
     if status['status'] != 'available':
         return result
     root = Path(status['repo'])
-    spec = config(workspace).get('asset_library') or {}
+    spec = _effective_style_spec(root, config(workspace).get('asset_library') or {})
     filtered = spec.get('default_style') or spec.get('allowed_styles') is not None or spec.get('allow_legacy_collage') is False
     effective_style = _effective_query_style(
         style or (spec.get('default_style') if not include_legacy else None), kind=kind, category=category)
@@ -775,7 +789,7 @@ def use(workspace, project, identifier, explicit=None, asset_id=None, *, include
             identifier = row['id']
     if not row:
         return {**result, 'quality_debt': ['未找到所选精确资产 ID，可重新检索或新创']}
-    spec = config(workspace).get('asset_library') or {}
+    spec = _effective_style_spec(root, config(workspace).get('asset_library') or {})
     if not _style_allowed(row, spec, include_legacy):
         styles = ', '.join(sorted(_row_styles(row)))
         return {**result, 'external_asset_id': identifier,
@@ -809,13 +823,17 @@ def use(workspace, project, identifier, explicit=None, asset_id=None, *, include
     if record['id'] != row['source_id'] or record['revision'] != row['revision']:
         raise ValueError('外库原记录与索引身份不一致')
     resolved_media = {}
-    if any(not confined(root, part['path']).is_file() for part in row['payload']):
+    runtime_payload = [part for part in row['payload'] if part.get('role') != 'sample'] or row['payload']
+    if any(not confined(root, part['path']).is_file() for part in runtime_payload):
         store_tool = root / 'tools/media_store.py'
         if not store_tool.is_file():
             return {**result, 'quality_debt': ['所选版本的媒体尚未安装，当前库不支持按需获取']}
+        store_script_text = store_tool.read_text(encoding='utf-8', errors='ignore')
         command = [sys.executable, '-B', str(store_tool), 'fetch', '--id', identifier]
+        if _supports_flag(store_script_text, '--runtime-only'):
+            command.append('--runtime-only')
         if include_legacy or (_row_styles(row) == {'paper_collage'}
-                              and _supports_flag(store_tool.read_text(), '--include-legacy')):
+                              and _supports_flag(store_script_text, '--include-legacy')):
             command.append('--include-legacy')
         if spec.get('cache_root'):
             command.extend(['--cache', str(Path(spec['cache_root']).expanduser())])
@@ -836,7 +854,10 @@ def use(workspace, project, identifier, explicit=None, asset_id=None, *, include
     prepared_scale = None
     prepare_tool = root / 'tools/prepare_media.py'
     if prepare_tool.is_file() and not row.get('delivery'):
+        prepare_script_text = prepare_tool.read_text(encoding='utf-8', errors='ignore')
         command = [sys.executable, '-B', str(prepare_tool), '--id', identifier]
+        if _supports_flag(prepare_script_text, '--runtime-only'):
+            command.append('--runtime-only')
         if spec.get('cache_root'):
             command.extend(['--cache', str(Path(spec['cache_root']).expanduser())])
         if spec.get('offline') or spec.get('auto_fetch') is False:
@@ -862,6 +883,12 @@ def use(workspace, project, identifier, explicit=None, asset_id=None, *, include
         if len(matches) != 1:
             raise ValueError('缺少精确载荷映射')
         source = Path(resolved_media[matches[0]['path']]) if matches[0]['path'] in resolved_media else confined(root, matches[0]['path'])
+        if item.get('role') == 'sample' and not source.is_file():
+            if item['sha256'] != matches[0]['sha256'] or item['bytes'] != matches[0]['bytes']:
+                raise ValueError('载荷字节与所选版本不一致')
+            files.append({'source': None, 'path': item['path'], 'role': 'sample',
+                          'sha256': item['sha256'], 'bytes': item['bytes']})
+            continue
         if digest(source) != item['sha256'] or item['sha256'] != matches[0]['sha256']:
             raise ValueError('载荷字节与所选版本不一致')
         files.append({'source': str(source), 'path': item['path'], 'role': item.get('role', 'payload')})

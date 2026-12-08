@@ -31,7 +31,7 @@ def _ensure_asset_library_config(target: Path) -> dict:
     text = config.read_text(encoding='utf-8')
     if any(line.strip() == 'asset_library:' for line in text.splitlines()):
         return {'path': str(config), 'created': False, 'status': 'present'}
-    block = '''\nasset_library:\n  mode: catalog_with_on_demand_media\n  auto_install: true\n  auto_fetch: true\n  offline: false\n  cache_limit_bytes: 2147483648\n  repository: https://github.com/gaofeng21cn/mac-media-assets.git\n  root: ../mac-media-assets\n  catalog: ../mac-media-assets/catalog/assets.jsonl\n  query_tool: ../mac-media-assets/tools/query_assets.py\n  sync_tool: ../mac-media-assets/tools/sync_from_workbench.py\n  verify_tool: ../mac-media-assets/tools/verify_catalog.py\n  note: 索引离线查询；取用时按精确版本获取媒体，已有工作区配置保持原样\n'''
+    block = '''\nasset_library:\n  mode: catalog_with_on_demand_media\n  auto_install: true\n  auto_fetch: true\n  offline: false\n  cache_limit_bytes: 2147483648\n  default_style: papercut_theatre\n  allowed_styles:\n    - papercut_theatre\n    - shared_audio\n  allow_legacy_collage: false\n  repository: https://github.com/gaofeng21cn/mac-media-assets.git\n  root: ../mac-media-assets\n  catalog: ../mac-media-assets/catalog/assets.jsonl\n  query_tool: ../mac-media-assets/tools/query_assets.py\n  sync_tool: ../mac-media-assets/tools/sync_from_workbench.py\n  verify_tool: ../mac-media-assets/tools/verify_catalog.py\n  note: 默认锁定最新立体剪纸剧场风格；索引离线查询，取用时按精确版本自动抓取运行时媒体\n'''
     config.write_text(text.rstrip() + block, encoding='utf-8')
     return {'path': str(config), 'created': True, 'status': 'added_optional_pointer'}
 

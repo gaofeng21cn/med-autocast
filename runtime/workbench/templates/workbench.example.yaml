@@ -16,15 +16,23 @@ authorities:
   visual_scale_classification: docs/49_示意图分类与跨层排景逻辑.md
   first_draft_motion_craft: docs/51_初稿动态表现与跨镜状态规范.md
 asset_library:
-  mode: auto_install_optional_repo
+  mode: catalog_with_on_demand_media
   auto_install: true
+  auto_fetch: true
+  offline: false
+  cache_limit_bytes: 2147483648
+  default_style: papercut_theatre
+  allowed_styles:
+    - papercut_theatre
+    - shared_audio
+  allow_legacy_collage: false
   repository: https://github.com/gaofeng21cn/mac-media-assets.git
   root: ../mac-media-assets
   catalog: ../mac-media-assets/catalog/assets.jsonl
   query_tool: ../mac-media-assets/tools/query_assets.py
   sync_tool: ../mac-media-assets/tools/sync_from_workbench.py
   verify_tool: ../mac-media-assets/tools/verify_catalog.py
-  note: 外部资产库不可用时继续本地工作台流程并记录质量债，不阻断 Progress First
+  note: 默认锁定最新立体剪纸剧场风格并按单件自动抓取运行时素材；旧版拼贴仅作归档保留不默认加载
 delivery_policy:
   naming: localized_titles
   layout: latest_only

@@ -86,15 +86,24 @@ def _archive_unlocked(root, metadata, files):
     descriptors = []
     sources = []
     for item in files:
-        source = Path(item["source"]).resolve()
-        if not source.is_file():
-            raise FileNotFoundError(source)
-        relative = item.get("path") or ("files/" + source.name)
+        raw_source = item.get("source")
+        source = Path(raw_source).resolve() if raw_source else None
+        relative = item.get("path") or ("files/" + source.name if source else "")
+        if not relative:
+            raise ValueError("素材条目缺少相对路径")
         within(root, relative)
         if relative in {"record.json", "library-record.json"}:
             raise ValueError("素材文件不能覆盖包记录")
         if any(row["path"] == relative for row in descriptors):
             raise ValueError("素材包内文件路径重复")
+        if (source is None or not source.is_file()) and item.get("role") == "sample" \
+                and isinstance(item.get("sha256"), str) and isinstance(item.get("bytes"), int):
+            descriptors.append({"path": relative, "role": "sample",
+                                "sha256": item["sha256"], "bytes": item["bytes"]})
+            sources.append(None)
+            continue
+        if source is None or not source.is_file():
+            raise FileNotFoundError(source or relative)
         descriptors.append({"path": relative, "role": item.get("role", "payload"),
                             "sha256": digest(source), "bytes": source.stat().st_size})
         sources.append(source)
@@ -102,8 +111,10 @@ def _archive_unlocked(root, metadata, files):
         return {"id": identifier, "status": "not_archived", "quality_debt": ["没有实际文件"]}
     metadata = {key: value for key, value in metadata.items() if key not in {"schema", "revision"}}
     body = {**metadata, "files": descriptors}
-    within(root, metadata.get("entry", descriptors[0]["path"]))
-    if metadata.get("entry") and metadata["entry"] not in {item["path"] for item in descriptors}:
+    entry_rel = metadata.get("entry", descriptors[0]["path"])
+    within(root, entry_rel)
+    present_paths = {item["path"] for src, item in zip(sources, descriptors) if src is not None}
+    if metadata.get("entry") and metadata["entry"] not in present_paths:
         raise ValueError("素材入口必须是实际归档的文件")
     identity = json.dumps(body, ensure_ascii=False, sort_keys=True).encode()
     revision = hashlib.sha256(identity).hexdigest()[:20]
@@ -113,15 +124,21 @@ def _archive_unlocked(root, metadata, files):
         existing = read(destination / "record.json")
         if existing != record:
             raise ValueError("同一素材版本存在不同记录，保留原件")
-        for item in descriptors:
-            if digest(within(destination, item["path"])) != item["sha256"]:
-                raise ValueError("已有素材包字节已变化")
+        for src, item in zip(sources, descriptors):
+            candidate = within(destination, item["path"])
+            if candidate.is_file():
+                if digest(candidate) != item["sha256"]:
+                    raise ValueError("已有素材包字节已变化")
+            elif item.get("role") != "sample":
+                raise FileNotFoundError(candidate)
     else:
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".library-", dir=destination.parent) as temporary:
             staging = Path(temporary) / "package"
             staging.mkdir()
             for source, item in zip(sources, descriptors):
+                if source is None:
+                    continue
                 target = within(staging, item["path"])
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
@@ -425,9 +442,12 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
         if existing and (existing.get("library_ref") != record["record"] or existing.get("path") != str(relative / part_path)):
             raise ValueError("目标素材 ID 已存在，保留原素材；请使用新 ID")
         planned.append({"asset_id": part_id, "path": part_path, "asset": part, "existing": existing})
+    planned_paths = {part["path"] for part in planned}
     for item in record["files"]:
         original = within(source, item["path"])
         target = within(destination, item["path"])
+        if item.get("role") == "sample" and item["path"] not in planned_paths and not original.is_file():
+            continue
         if digest(original) != item["sha256"]:
             raise ValueError("素材库字节已变化，不能继续复用")
         if target.exists() and digest(target) != item["sha256"]:
@@ -435,6 +455,8 @@ def _reuse_unlocked(workspace, root, project, identifier, revision=None, asset_i
     for item in record["files"]:
         original = within(source, item["path"])
         target = within(destination, item["path"])
+        if item.get("role") == "sample" and item["path"] not in planned_paths and not original.is_file():
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():
             shutil.copy2(original, target)

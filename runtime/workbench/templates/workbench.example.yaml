@@ -26,12 +26,12 @@ asset_library:
     - papercut_theatre
     - shared_audio
   allow_legacy_collage: false
-  repository: https://github.com/gaofeng21cn/mac-media-assets.git
-  root: ../mac-media-assets
-  catalog: ../mac-media-assets/catalog/assets.jsonl
-  query_tool: ../mac-media-assets/tools/query_assets.py
-  sync_tool: ../mac-media-assets/tools/sync_from_workbench.py
-  verify_tool: ../mac-media-assets/tools/verify_catalog.py
+  repository: https://github.com/gaofeng21cn/med-autocast-assets.git
+  root: ../med-autocast-assets
+  catalog: ../med-autocast-assets/catalog/assets.jsonl
+  query_tool: ../med-autocast-assets/tools/query_assets.py
+  sync_tool: ../med-autocast-assets/tools/sync_from_workbench.py
+  verify_tool: ../med-autocast-assets/tools/verify_catalog.py
   note: 默认锁定最新立体剪纸剧场风格并按单件自动抓取运行时素材；旧版拼贴仅作归档保留不默认加载
 delivery_policy:
   naming: localized_titles

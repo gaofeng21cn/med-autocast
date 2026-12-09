@@ -52,7 +52,7 @@ Med Auto Cast 帮医生、健康教育工作者和创作者把一个患者关心
 
 ## Med Auto Cast Assets
 
-MAC 会随标准安装使用配套素材库，查找可复用的纸件、背景、动画动作和声音。[Med Auto Cast Assets](https://github.com/gaofeng21cn/mac-media-assets) · [素材接入说明](docs/media-assets-integration.md)
+MAC 会随标准安装使用配套素材库，查找可复用的纸件、背景、动画动作和声音。[Med Auto Cast Assets](https://github.com/gaofeng21cn/med-autocast-assets) · [素材接入说明](docs/media-assets-integration.md)
 
 ## 进一步了解
 

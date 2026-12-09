@@ -14,7 +14,7 @@ import tempfile
 
 import yaml
 
-REPOSITORY = 'https://github.com/gaofeng21cn/mac-media-assets.git'
+REPOSITORY = 'https://github.com/gaofeng21cn/med-autocast-assets.git'
 NOTE = '资产库提供可选起点；按当前故事适配、替换或新创，未完成当前镜头审查。'
 ANIMATION_REFERENCE_NOTE = '动作库只提供可复用下限；当前镜头、风格、节奏和新效果仍由 MAC 自主设计。'
 VISUAL_STYLES = {'papercut_theatre', 'paper_collage'}
@@ -99,16 +99,21 @@ def valid(root):
 def locate(workspace, explicit=None):
     spec = config(workspace).get('asset_library') or {}
     if explicit:
-        return absolute(workspace, explicit), 'explicit'
+        exp = absolute(workspace, explicit)
+        if not exp.exists() and exp.name == 'mac-media-assets' and valid(exp.parent / 'med-autocast-assets'):
+            return (exp.parent / 'med-autocast-assets').resolve(), 'explicit'
+        return exp, 'explicit'
     if spec.get('enabled') is False:
         return None, 'disabled'
     if spec.get('root') or spec.get('repo'):
         preferred = absolute(workspace, spec.get('root') or spec['repo'])
         if valid(preferred) or preferred.exists():
             return preferred, 'workspace_config'
+        if preferred.name == 'mac-media-assets' and valid(preferred.parent / 'med-autocast-assets'):
+            return (preferred.parent / 'med-autocast-assets').resolve(), 'workspace_config'
         # An explicit missing path is the install target. The generated relative
         # default can instead consume an already installed shared companion.
-        if spec.get('root') != '../mac-media-assets':
+        if spec.get('root') not in {'../med-autocast-assets', '../mac-media-assets'}:
             return preferred, 'workspace_config'
     else:
         preferred = None
@@ -117,6 +122,7 @@ def locate(workspace, explicit=None):
     candidates = []
     if os.environ.get('MAC_MEDIA_ASSETS_ROOT'):
         candidates.append(Path(os.environ['MAC_MEDIA_ASSETS_ROOT']).expanduser())
+    candidates.append(workspace.parent / 'med-autocast-assets')
     candidates.append(workspace.parent / 'mac-media-assets')
     candidates.extend(locate_installed_companion('mac-media-assets'))
     candidates.append(sources / 'mac-media-assets')

@@ -52,7 +52,7 @@ Install **Med Auto Cast** from the OPL Software Center. Open a new task with a t
 
 ## Med Auto Cast Assets
 
-A standard MAC installation uses the companion library to find reusable paper elements, backgrounds, animation assets, and sound. [Med Auto Cast Assets](https://github.com/gaofeng21cn/mac-media-assets) · [Media library guide](docs/media-assets-integration.md)
+A standard MAC installation uses the companion library to find reusable paper elements, backgrounds, animation assets, and sound. [Med Auto Cast Assets](https://github.com/gaofeng21cn/med-autocast-assets) · [Media library guide](docs/media-assets-integration.md)
 
 ## Learn More
 

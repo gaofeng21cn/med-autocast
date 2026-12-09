@@ -1,6 +1,6 @@
 [project]
 name = "med-autocast-helpers"
-version = "0.4.0"
+version = "0.5.0"
 description = "Med Auto Cast read-only workspace and delivery helpers"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6,<7"]

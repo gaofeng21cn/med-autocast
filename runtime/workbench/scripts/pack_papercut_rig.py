@@ -5,7 +5,7 @@ Pack 2.5-head stylized layered cardstock papercut Dr.咩 puppets:
   - `--mode fullbody`: full-body standing presenter (`papercut-fullbody-atlas.png`, `papercut-fullbody-rig.json`)
 
 Also exports shared `defringe_cutout_edge` utility used across papercut packing scripts.
-Must run with `/Users/gaofeng/workspace/科普视频/.venv/bin/python`.
+Must run with `<workspace>/.venv/bin/python` (Pillow + NumPy enabled).
 """
 
 from __future__ import annotations

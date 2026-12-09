@@ -39,6 +39,90 @@ def _human_asset(item: dict[str, Any]) -> bool:
     return is_human(item)
 
 
+def _check_rig_atlas_bounds(
+    project: Path,
+    all_assets: list[dict[str, Any]],
+    human_assets: list[dict[str, Any]],
+) -> list[str]:
+    """Verify calibrated source_size and puppet rig.json part bounds against actual character atlas pixels."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return []
+    if not human_assets:
+        return []
+
+    rig_files: dict[str, list[Path]] = {}
+    for asset in all_assets:
+        if isinstance(asset, dict) and asset.get("role") == "rig" and isinstance(asset.get("path"), str):
+            aid = str(asset.get("asset_id") or "")
+            base_id = aid[:-4] if aid.endswith("_rig") else aid
+            candidate = (project / asset["path"]).resolve()
+            if candidate.is_file():
+                rig_files.setdefault(base_id, []).append(candidate)
+
+    src_rigs = sorted((project / "src").glob("*rig*.json")) if (project / "src").is_dir() else []
+    mismatches: list[str] = []
+
+    for item in human_assets:
+        aid = str(item.get("asset_id") or "")
+        rel_path = item.get("path")
+        if not isinstance(rel_path, str) or not rel_path.strip():
+            continue
+        source = (project / rel_path).resolve()
+        if not source.is_file():
+            continue
+        try:
+            with Image.open(source) as im:
+                img_w, img_h = im.size
+        except OSError:
+            continue
+
+        calibration = ((item.get("human_scale") or {}).get("calibration")) or {}
+        src_size = calibration.get("source_size")
+        if calibration.get("status") == "calibrated" and isinstance(src_size, dict):
+            sw, sh = src_size.get("width"), src_size.get("height")
+            if isinstance(sw, int) and isinstance(sh, int) and (sw, sh) != (img_w, img_h):
+                mismatches.append(f"{aid}:calibrated_size_mismatch({img_w}x{img_h}!={sw}x{sh})")
+
+        paired_rigs = list(rig_files.get(aid, []))
+        for candidate in src_rigs:
+            if candidate in paired_rigs:
+                continue
+            try:
+                rdata = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(rdata, dict) or not isinstance(rdata.get("parts"), dict):
+                continue
+            if (
+                rdata.get("imageId") == aid
+                or rdata.get("actorId") == aid
+                or (len(human_assets) == 1 and item.get("role") == "atlas")
+            ):
+                paired_rigs.append(candidate)
+
+        for rig_path in paired_rigs:
+            try:
+                rdata = json.loads(rig_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            parts = rdata.get("parts") if isinstance(rdata, dict) else None
+            if not isinstance(parts, dict):
+                continue
+            for pname, rect in parts.items():
+                if not isinstance(rect, dict):
+                    continue
+                x, y, w, h = rect.get("x"), rect.get("y"), rect.get("w"), rect.get("h")
+                if all(isinstance(v, (int, float)) for v in (x, y, w, h)):
+                    if x < 0 or y < 0 or x + w > img_w or y + h > img_h:
+                        mismatches.append(
+                            f"{aid}:{rig_path.name}:{pname}_out_of_bounds({x}+{w}>{img_w} or {y}+{h}>{img_h})"
+                        )
+                        break
+    return mismatches
+
+
 def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
     if not manifest_path.is_file():
         return {
@@ -104,6 +188,7 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
                 calibrated += 1
                 continue
         pending.append(item.get("asset_id"))
+    rig_mismatches = _check_rig_atlas_bounds(manifest_path.parent, assets, human)
     ppcm = contract.get("pixels_per_cm")
     human_ids = [item.get("asset_id") for item in human]
     human_id_mismatch = sorted(set(human_ids) ^ set(declared_human_ids))
@@ -120,10 +205,11 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
         and ppcm > 0
         and contract.get("status") in READY_STATUSES
         and not pending
+        and not rig_mismatches
         and not human_id_mismatch
         and not human_diagram_conflict
         and test_fit_ready
-    ) if human else not human_id_mismatch
+    ) if human else (not human_id_mismatch and not rig_mismatches)
     scale_summary = {
         "status": contract.get("status", "not_applicable" if not human else "missing"),
         "enforcement_required": contract.get("enforcement") == "required",
@@ -133,6 +219,7 @@ def _manifest_brief(manifest_path: Path) -> dict[str, Any]:
         "human_asset_id_mismatch": human_id_mismatch,
         "human_diagram_conflict": human_diagram_conflict,
         "human_scale_pending": pending,
+        "rig_atlas_mismatches": rig_mismatches,
         "diagram_layer_exempt": [item.get("asset_id") for item in diagrams],
         "diagram_classes": {item.get("asset_id"): diagram_class(item) for item in diagrams},
         "same_scene_test_fit": test_fit,
@@ -284,6 +371,8 @@ def preflight(project: Path, manifest_ref: Path | None = None,
         debts.append("scale_contract_human_asset_ids_mismatch")
     if scale.get("human_diagram_conflict"):
         debts.append("scale_contract_human_diagram_conflict")
+    if scale.get("rig_atlas_mismatches"):
+        debts.append("puppet_rig_atlas_bounds_mismatch")
     if brief.get("human_assets") and not scale.get("same_scene_test_fit_ready"):
         debts.append("same_scene_test_fit_pending")
     if brief.get("human_assets"):

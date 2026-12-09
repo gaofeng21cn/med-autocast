@@ -250,6 +250,95 @@ class FirstDraftPreflightTests(unittest.TestCase):
             self.assertIn("drawForegroundDesk", (rev / "src/kit/actor.ts").read_text(encoding="utf-8"))
             self.assertIn("drawCloseWallBackdrop", (rev / "src/kit/rooms.ts").read_text(encoding="utf-8"))
 
+    def test_puppet_rig_atlas_bounds_mismatch_blocks_required_contract(self):
+        import hashlib
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "src").mkdir()
+            (project / "src/episodeshots.ts").write_text("export const shots = [];\n", encoding="utf-8")
+
+            legacy_atlas = project / "src/puppet-atlas.png"
+            Image.new("RGBA", (1024, 1024), (255, 255, 255, 0)).save(legacy_atlas)
+            legacy_sha = hashlib.sha256(legacy_atlas.read_bytes()).hexdigest()
+
+            rig_path = project / "src/papercut-rig.json"
+            rig_path.write_text(
+                json.dumps({
+                    "actorId": "dr_mie_papercut",
+                    "parts": {
+                        "head": {"x": 80, "y": 40, "w": 420, "h": 460},
+                        "torso": {"x": 760, "y": 820, "w": 440, "h": 470},
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            (project / "fit.html").write_text("fit", encoding="utf-8")
+            manifest = {
+                "schema": "medical_animation_assets/v1",
+                "scale_contract": {
+                    "schema": "medical_scene_scale_contract/v1",
+                    "status": "ready",
+                    "enforcement": "required",
+                    "pixels_per_cm": 3.0,
+                    "human_asset_ids": ["dr_mie_papercut"],
+                    "same_scene_test_fit": {"status": "passed", "evidence_refs": ["fit.html"]},
+                },
+                "assets": [
+                    {
+                        "asset_id": "dr_mie_papercut",
+                        "path": "src/puppet-atlas.png",
+                        "role": "atlas",
+                        "visual_layer": "character",
+                        "visual_meaning": "presenter papercut atlas",
+                        "must_not_imply": "not a patient image",
+                        "medical": False,
+                        "source_type": "authored_graphic",
+                        "requires_alpha": True,
+                        "human_scale": {
+                            "calibration": {
+                                "status": "calibrated",
+                                "source_sha256": legacy_sha,
+                                "source_size": {"width": 1225, "height": 1313},
+                            }
+                        },
+                    },
+                    {
+                        "asset_id": "dr_mie_papercut_rig",
+                        "path": "src/papercut-rig.json",
+                        "role": "rig",
+                        "visual_meaning": "presenter rig metadata",
+                        "must_not_imply": "not a patient image",
+                        "medical": False,
+                        "source_type": "authored_graphic",
+                        "requires_alpha": False,
+                    },
+                ],
+                "shots": [{"shot_id": "S01", "asset_ids": ["dr_mie_papercut"]}],
+            }
+            (project / "asset_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            report = preflight(project, scan_interactions=False)
+            self.assertEqual(report["status"], "blocked")
+            self.assertIn("puppet_rig_atlas_bounds_mismatch", report["quality_debt"])
+            mismatches = report["manifest"]["scale_contract"]["rig_atlas_mismatches"]
+            self.assertTrue(any("calibrated_size_mismatch" in item for item in mismatches))
+            self.assertTrue(any("torso_out_of_bounds" in item for item in mismatches))
+
+            valid_atlas = project / "src/papercut-atlas.png"
+            Image.new("RGBA", (1225, 1313), (255, 255, 255, 0)).save(valid_atlas)
+            valid_sha = hashlib.sha256(valid_atlas.read_bytes()).hexdigest()
+            manifest["assets"][0]["path"] = "src/papercut-atlas.png"
+            manifest["assets"][0]["human_scale"]["calibration"]["source_sha256"] = valid_sha
+            (project / "asset_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            ok_report = preflight(project, scan_interactions=False)
+            self.assertEqual(ok_report["status"], "candidate")
+            self.assertNotIn("puppet_rig_atlas_bounds_mismatch", ok_report["quality_debt"])
+            self.assertEqual(ok_report["manifest"]["scale_contract"]["rig_atlas_mismatches"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

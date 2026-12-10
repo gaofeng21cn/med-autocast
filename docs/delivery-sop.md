@@ -52,12 +52,12 @@ S10 文案只在登记 `release_catalog` 维护，含义变化交内容策划回
 
 代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理。
 
-用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](../runtime/workbench/docs/30_用户交付目录与导航SOP.md)。
+用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。新建独立版（如 `papercut_theatre` 立体剪纸新版）登记 `workbench.yaml` 时须严格使用 `publish_root`（禁写 `publish_dir`）、独立 `topic_id` 与专属 `delivery.{active, display_name, episode_dirs}`（严禁沿用克隆来源系列的 `delivery` 映射），且 `06_release_catalog.yaml` 须补齐 `schema: medical_video_release_catalog/v1` 及每集完整双平台与审签字段（`xiaohongshu_title <= 20`）后再执行 `publish_catalog`。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](../runtime/workbench/docs/30_用户交付目录与导航SOP.md)。
 
 ### 浏览器 CDP 无人值守上架与存量原帖替换纪律
 
 当工作区通过浏览器 CDP 扩展适配器向图文/短视频平台执行受控发布或存量原帖替换时，统一遵循以下通用运维边界（账号身份、主机与路径配置保留在私有工作区部署档案，不写入公开包）：
 
-- **防休眠与锁屏免物理解锁**：批处理外层绑定系统防休眠进程（如 macOS `caffeinate -dimsu -w $$`）。由于 CDP 文件注入（`DOM.setFileInputFiles`）与 DOM 事件不依赖物理屏幕坐标点击，**macOS 锁屏状态下完全可无人值守运行**，严禁仅凭锁屏状态预检在 0 次尝试下提前中止任务。
-- **强制前台活动标签页（规避 `visibility="hidden"` 弹窗冻结）**：发布、编辑、单独封面修复（`repair-cover`）与创作者后台回读全程强制使用 `foreground` 前台活动标签页；严禁降级至后台隐藏标签页（`document.visibilityState === "hidden"` 会导致浏览器节流并冻结封面裁剪弹窗关闭 CSS 过渡动画，引发提交或关窗超时）。
-- **单写者排序与长批次断连幂等恢复**：混合队列严格按单写者（Single-Writer）顺序执行——**先完成存量笔记原帖替换（新增笔记必须为 `0`），再在用户显式授权下执行新系列首次发布与台账扩行**；小红书平台标题通过打包门禁强制校验 `<= 20` 字符。若连续多集重度视频替换后遇浏览器调试桥断连或提交确认超时，先关闭残留未提交的编辑器标签页并重连调试桥，经创作者后台只读回读确认原帖完好且无重复草稿/新帖后，从断点条目幂等续跑。
+- **防休眠与锁屏遮挡防冻结（`MacWebContentsOcclusion` 根治）**：批处理外层绑定系统防休眠进程（如 macOS `caffeinate -dimsu`）。macOS 锁屏或空白遮挡窗口会触发 `MacWebContentsOcclusion` 挂起原生 `requestAnimationFrame` 与模态框 CSS 过渡动画；CDP 发布适配器必须启用锁屏防遮挡自愈机制（归正可见性、24ms 自愈 `rAF` 看门狗、遮挡态 `0.001s` 瞬时关窗 CSS、`32×32` `Page.captureScreenshot` 驱动底层 `BeginMainFrame` 合成帧提交），并在批次前清理多余空白遮挡窗口、将业务窗口摆正至可视边界内。**严禁凭锁屏预检 0 次尝试停机或要求人工解锁，锁屏期严禁重启浏览器主进程，严禁调用 `Finder` AppleEvent**。
+- **强制前台活动标签页与闲置断连无锁自愈**：发布、编辑、单独封面修复（`repair-cover`）与创作者后台回读全程强制使用 `foreground` 前台活动标签页（规避 `document.visibilityState === "hidden"` 节流与弹窗冻结）。若长待机后浏览器扩展 Bridge 断连，先唤醒防休眠、重启本地 Bridge 守护进程并重载当前活动业务标签页触发扩展重连，无需解锁屏幕或重启浏览器即可保留登录态恢复。
+- **单写者排序、确定性脱离直跑与跨日配额幂等续跑**：混合队列严格按单写者（Single-Writer）顺序执行——**先完成存量笔记原帖替换（新增笔记必须为 `0`），再在用户显式授权下执行新系列首次发布与台账扩行**；小红书平台标题通过打包门禁强制校验 `<= 20` 字符。优先后台脱离运行确定性批处理脚本（写状态日志与验收 JSON），宿主桥/IPC 仅发短超时抽查而不做长 `sleep` 阻塞；若连续重度替换遇调试桥断连，先关残留未提交编辑器标签页并只读回读确认原帖完好后从断点幂等续跑；若单日连发触及平台自然日发布配额限制（如 `-14000`），保留已验真入账行不动，待次日配额重置后恢复账号队列并幂等重跑同一批处理脚本自动跳过已入账集数。

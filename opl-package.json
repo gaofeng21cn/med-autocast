@@ -9,8 +9,12 @@
       "en-US": "Med Auto Cast"
     },
     "summary": {
-      "zh-CN": "医学科普动画规划、制作、视听复核与可复用素材保管。",
-      "en-US": "Medical education animation planning, production, audiovisual review, and reusable element curation."
+      "zh-CN": "循证医学科普脚本策划、分镜设计、配音动画制作与视听审校。",
+      "en-US": "Evidence-based medical video scripting, storyboarding, narrated animation production, and audiovisual review."
+    },
+    "description": {
+      "zh-CN": "循证医学科普脚本策划、分镜设计、配音动画制作与视听审校。",
+      "en-US": "Evidence-based medical video scripting, storyboarding, narrated animation production, and audiovisual review."
     },
     "publisher": "one-person-lab",
     "license": "Apache-2.0",
@@ -18,8 +22,8 @@
     "repository": "https://github.com/gaofeng21cn/med-autocast.git",
     "maturity": "stable",
     "routing_summary": {
-      "en-US": "Plan evidence-based medical education animations, direct their stories, review audiovisual quality, and preserve reusable visual, code, motion, and audio elements.",
-      "zh-CN": "规划循证医学科普动画，设计叙事与镜头，复核视听质量并保管可复用图像、代码、动作与声音。"
+      "zh-CN": "梳理循证医学要点，编写通俗脚本与分镜，合成配音动画并完成视听审校。",
+      "en-US": "Synthesize clinical evidence into plain-language scripts and storyboards, render narrated animations, and review audiovisual quality."
     },
     "home_shortcuts": [
       {

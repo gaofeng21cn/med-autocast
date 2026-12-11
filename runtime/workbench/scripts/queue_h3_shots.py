@@ -210,9 +210,34 @@ def main() -> None:
             receipt = existing[0]
             if receipt.get("graph_sha256") not in (None, graph_hash):
                 raise ValueError("Changed request cannot reuse an existing shot receipt; use a new shot id")
+            if receipt.get("status") == "generated_review_required":
+                continue
             prompt_id = receipt.get("prompt_id") or recover_submission(args.base_url, receipt["client_id"])
             if not prompt_id:
-                raise RuntimeError("Previous submission outcome is unknown; do not automatically resubmit")
+                if receipt.get("status") in {"preparing", "submitting", "submission_failed"}:
+                    wait_for_idle(args.base_url, args.timeout_seconds)
+                    prev_ids = list(receipt.get("previous_client_ids") or [])
+                    if receipt.get("client_id"):
+                        prev_ids.append(receipt["client_id"])
+                    client_id = str(uuid.uuid4())
+                    receipt.update(
+                        client_id=client_id,
+                        previous_client_ids=prev_ids,
+                        status="submitting",
+                        submitted_at=time.time(),
+                    )
+                    receipt.pop("submission_error", None)
+                    save_receipts(args.receipt, receipts)
+                    try:
+                        prompt_id = request_json(
+                            f"{args.base_url}/prompt", {"prompt": graph, "client_id": client_id}
+                        )["prompt_id"]
+                    except Exception as exc:
+                        receipt.update(status="submission_failed", submission_error=str(exc))
+                        save_receipts(args.receipt, receipts)
+                        raise
+                else:
+                    raise RuntimeError("Previous submission outcome is unknown; do not automatically resubmit")
         else:
             wait_for_idle(args.base_url, args.timeout_seconds)
             client_id = str(uuid.uuid4())
@@ -229,9 +254,14 @@ def main() -> None:
             }
             receipts.append(receipt)
             save_receipts(args.receipt, receipts)
-            prompt_id = request_json(
-                f"{args.base_url}/prompt", {"prompt": graph, "client_id": client_id}
-            )["prompt_id"]
+            try:
+                prompt_id = request_json(
+                    f"{args.base_url}/prompt", {"prompt": graph, "client_id": client_id}
+                )["prompt_id"]
+            except Exception as exc:
+                receipt.update(status="submission_failed", submission_error=str(exc))
+                save_receipts(args.receipt, receipts)
+                raise
         receipt.update(prompt_id=prompt_id, status="queued")
         save_receipts(args.receipt, receipts)
         print(json.dumps({"event": "queued", "shot": shot["id"], "prompt_id": prompt_id}), flush=True)

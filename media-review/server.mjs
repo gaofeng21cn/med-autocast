@@ -95,7 +95,7 @@ export async function invoke(operation, input, env = process.env, run = runJson)
       error?.code === 'ENOENT'
       || /unknown|unsupported|unrecognized|not found/i.test(`${error?.message ?? ''} ${error?.stderr ?? ''}`)
     )) {
-      return run('python3', [resolveAdapter(), operation], focus, env);
+      return run('python3', [resolveAdapter(), operation], focus, { ...env, OPL_PROFILE_WORKSPACE: focus.workspace_path });
     }
     throw error;
   }

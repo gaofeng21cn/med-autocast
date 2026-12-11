@@ -93,8 +93,8 @@ function render() {
   </div>`;
   root.querySelector('[data-refresh]')?.addEventListener('click', () => void refresh());
   root.querySelector('[data-fullscreen]')?.addEventListener('click', () => void app.requestDisplayMode({ mode: app.getHostContext()?.displayMode === 'fullscreen' ? 'inline' : 'fullscreen' }).catch(() => {}));
-  root.querySelectorAll('[data-episode]').forEach(button => button.addEventListener('click', () => { state.selectedId = button.dataset.episode; state.selectedShotId = ''; const next = selectedItem(); state.input = { ...workspaceFocus(), series_id: next.series_id, episode_id: next.episode_id }; render(); }));
-  root.querySelector('[data-series]')?.addEventListener('change', event => { state.input = { ...workspaceFocus(), series_id: event.target.value }; void refresh(); });
+  root.querySelectorAll('[data-episode]').forEach(button => button.addEventListener('click', () => { state.selectedId = button.dataset.episode; state.selectedShotId = ''; const next = selectedItem(); if (state.input.episode_id && next) state.input = { ...workspaceFocus(), series_id: next.series_id, episode_id: next.episode_id }; render(); }));
+  root.querySelector('[data-series]')?.addEventListener('change', event => { const seriesId = event.target.value; const data = record(state.payload?.data?.data); const allItems = Array.isArray(data.items) ? data.items : []; const firstInSeries = allItems.find(entry => entry?.series_id === seriesId); if (firstInSeries && !state.input.series_id) { state.selectedId = `${firstInSeries.series_id}/${firstInSeries.episode_id}`; state.selectedShotId = ''; render(); return; } state.input = { ...workspaceFocus(), series_id: seriesId }; void refresh(); });
   root.querySelectorAll('[data-shot]').forEach(button => button.addEventListener('click', () => { state.selectedShotId = button.dataset.shot; render(); }));
   root.querySelector('#note')?.addEventListener('input', event => { state.note = event.target.value; });
   root.querySelector('.note-form')?.addEventListener('submit', event => { event.preventDefault(); void recordNote(item, shot); });
@@ -104,13 +104,20 @@ async function refresh() {
   state.error = '';
   message('正在读取当前候选…');
   try {
-    const result = await call('open_media_review', state.input);
+    const requestedInput = { ...state.input };
+    const result = await call('open_media_review', requestedInput);
     const payload = record(result);
     state.payload = payload;
-    state.input = record(payload.focus);
-    if (state.input.shot_id) state.selectedShotId = state.input.shot_id;
+    const resolvedFocus = record(payload.focus);
+    state.input = {
+      ...(resolvedFocus.workspace_path ? { workspace_path: resolvedFocus.workspace_path } : {}),
+      ...(requestedInput.series_id ? { series_id: requestedInput.series_id } : {}),
+      ...(requestedInput.episode_id ? { episode_id: requestedInput.episode_id } : {}),
+      ...(requestedInput.shot_id ? { shot_id: requestedInput.shot_id } : {}),
+    };
+    if (resolvedFocus.shot_id) state.selectedShotId = resolvedFocus.shot_id;
     const item = selectedItem();
-    if (item) { state.selectedId = `${item.series_id}/${item.episode_id}`; state.input = { ...workspaceFocus(), series_id: item.series_id, episode_id: item.episode_id }; }
+    if (item) state.selectedId = `${item.series_id}/${item.episode_id}`;
     render();
   } catch (error) { state.error = error?.message || '读取失败'; render(); }
 }

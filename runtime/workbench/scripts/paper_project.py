@@ -40,7 +40,12 @@ def read(p):
 def save(p, v):
     p = Path(p)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n")
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        tmp.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def resolve_project_output(project_dir: Path, raw_output: Path, workspace: Path | None = None) -> Path:

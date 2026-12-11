@@ -94,6 +94,43 @@ class GenerationPromptTests(unittest.TestCase):
                     main()
                 idle.assert_not_called()
 
+    def test_untracked_submitting_receipt_recovers_and_completed_is_immutable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            prompts, receipt = root / "shots.json", root / "receipt.json"
+            snapshot = root / "queue.json"
+            snapshot.write_text(json.dumps({"queue_running": [[0, "fixture", {key: {"inputs": {}} for key in ["92", "140:129", "140:133", "140:131"]}]]}))
+            prompts.write_text(json.dumps({"common": "watercolor", "shots": [{
+                "id": "T1", "prompt": "A hand moves.", "duration": 5, "seed": 42,
+            }]}))
+            argv = ["queue_h3_shots", "--base-queue", str(snapshot), "--prompts", str(prompts),
+                    "--output-prefix", "test", "--receipt", str(receipt)]
+            # First run fails during POST /prompt before ComfyUI queues anything
+            with patch("sys.argv", argv), patch("queue_h3_shots.wait_for_idle"), \
+                 patch("queue_h3_shots.request_json", side_effect=ConnectionError("backend reset")):
+                with self.assertRaises(ConnectionError):
+                    main()
+            saved_failed = json.loads(receipt.read_text())["shots"][0]
+            self.assertEqual(saved_failed["status"], "submission_failed")
+
+            # Resume verifies client_id is absent from ComfyUI queue/history, rotates client_id, and completes
+            with patch("sys.argv", argv), patch("queue_h3_shots.wait_for_idle"), \
+                 patch("queue_h3_shots.recover_submission", return_value=None), \
+                 patch("queue_h3_shots.request_json", return_value={"prompt_id": "task-recovered"}) as req, \
+                 patch("queue_h3_shots.wait_for_prompt", return_value={"outputs": {"92": {"gifs": [{"filename": "t1.mp4"}]}}}):
+                main()
+                req.assert_called_once()
+            done = json.loads(receipt.read_text())["shots"][0]
+            self.assertEqual(done["status"], "generated_review_required")
+            self.assertIn(saved_failed["client_id"], done["previous_client_ids"])
+
+            # Re-running an already generated_review_required receipt is a pure no-op
+            with patch("sys.argv", argv), patch("queue_h3_shots.request_json") as req, \
+                 patch("queue_h3_shots.wait_for_prompt") as wait_p:
+                main()
+                req.assert_not_called()
+                wait_p.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -190,13 +190,40 @@ def episode(root: Path, sid: str, eid: str, series: dict, spec: dict) -> dict:
     pointer = local_path(root, str(project / 'out/current.json'), exists=False)
     current = optional_record(root, pointer)
     current_path = local_path(root, str(project / current['path']), exists=False) if current.get('path') else None
+    hydration_path = local_path(root, str(project / 'storage-hydration.json'), exists=False)
+    hydration = optional_record(root, hydration_path)
+    is_sealed = hydration.get('schema') == 'medical_video_project_hydration/v1'
+    media_path = current_path if current_path and current_path.is_file() else None
+    media_digest = sha256_file(media_path) if media_path else None
+    if media_path is None and is_sealed and current_path is not None:
+        rel_cur = str(current_path.resolve().relative_to(project.resolve()))
+        entry = next(
+            (
+                item for item in hydration.get('entries', [])
+                if isinstance(item, dict)
+                and item.get('kind') == 'clone_from_workspace'
+                and item.get('rel_path') == rel_cur
+                and isinstance(item.get('source_rel'), str)
+            ),
+            None,
+        )
+        source_rel = entry['source_rel'] if entry else hydration.get('published_video_rel')
+        expected_sha = entry.get('sha256') if entry else hydration.get('published_video_sha256')
+        if isinstance(source_rel, str) and isinstance(expected_sha, str):
+            sealed_media = local_path(root, source_rel, exists=False)
+            if sealed_media.is_file():
+                actual_sha = sha256_file(sealed_media)
+                if actual_sha == expected_sha and current.get('sha256') in (None, actual_sha):
+                    media_path = sealed_media
+                    media_digest = actual_sha
+    lifecycle_state = 'sealed' if is_sealed and media_path is not None else 'working'
     title = str(config.get('title') or spec.get('title') or eid)
     artifacts = [
         item
         for item in (
             artifact(root, project_file, '当前工程', 'project'),
             artifact(root, score_path, '镜头与时码', 'score'),
-            artifact(root, current_path, title, 'video') if current_path else None,
+            artifact(root, media_path, title, 'video') if media_path else None,
         )
         if item
     ]
@@ -204,7 +231,6 @@ def episode(root: Path, sid: str, eid: str, series: dict, spec: dict) -> dict:
     for source in (project_file, score_path, pointer):
         fingerprint.update(relative(root, source).encode())
         fingerprint.update(source.read_bytes() if source.is_file() else b'')
-    media_digest = sha256_file(current_path) if current_path and current_path.is_file() else None
     if media_digest:
         fingerprint.update(media_digest.encode())
     revision = 'sha256:' + fingerprint.hexdigest()
@@ -230,18 +256,24 @@ def episode(root: Path, sid: str, eid: str, series: dict, spec: dict) -> dict:
         raise ContractError('审看意见目录不能是符号链接')
     notes = list_feedback_notes(local_path(root, str(notes_root), exists=False), revision)
     defaults = {'series_id': sid, 'episode_id': eid, 'revision': revision, 'request_id': str(uuid.uuid4())}
+    status_copy = (
+        '当前定稿已封存，可直接审看'
+        if lifecycle_state == 'sealed'
+        else ('当前候选可审看' if media_path else '制作中，已有材料可继续使用')
+    )
     return {
         'id': f'{sid}/{eid}',
         'title': f'{series.get("title", sid)} · {title}',
         'series_id': sid,
         'episode_id': eid,
         'project_ref': str(project_file),
-        'summary': f'{len(shots)} 个镜头 · {"当前候选可审看" if current_path and current_path.is_file() else "制作中，已有材料可继续使用"}',
-        'status': 'candidate_available' if current_path and current_path.is_file() else 'in_progress',
+        'summary': f'{len(shots)} 个镜头 · {status_copy}',
+        'status': 'candidate_available' if media_path else 'in_progress',
+        'lifecycle_state': lifecycle_state,
         'revision': revision,
         'artifacts': artifacts,
         'shots': shots,
-        'media': {'artifact_ref': str(current_path), 'kind': 'video', 'sha256': media_digest} if media_digest else None,
+        'media': {'artifact_ref': str(media_path), 'kind': 'video', 'sha256': media_digest} if media_digest else None,
         'current_candidate': current,
         'delivery_review': {
             'source_ref': str(delivery_path),

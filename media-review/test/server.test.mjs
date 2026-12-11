@@ -90,4 +90,5 @@ test('standalone reads and notes use the authoritative contribution broker with 
   assert.deepEqual(await invoke('media', focus, {}, v2Run), { state: 'ready', data: { items: [] } });
   assert.equal(v2Calls[1][0], 'python3');
   assert.equal(v2Calls[1][1][1], 'media');
+  assert.equal(v2Calls[1][3].OPL_PROFILE_WORKSPACE, '/production');
 });

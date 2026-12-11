@@ -137,6 +137,40 @@ class MiniAppTests(unittest.TestCase):
         self.assertEqual(note['note']['note'], value['note'])
         self.assertTrue(note['note']['matches_current_revision'])
 
+    def test_sealed_episode_preserves_revision_and_verified_published_media(self):
+        video_bytes = (self.project / 'out/video.mp4').read_bytes()
+        video_sha = hashlib.sha256(video_bytes).hexdigest()
+        self.write('out/current.json', {'path': 'out/video.mp4', 'status': 'rendered', 'sha256': video_sha})
+        before = self.selected()
+        note_input = {**before['actions'][0]['input'], 'shot_id': 'fold', 'note': 'Keep sealed revision invariant'}
+        record_note(self.root, note_input)
+
+        pub_video = self.root / 'publish/demo/ep01/video.mp4'
+        pub_video.parent.mkdir(parents=True, exist_ok=True)
+        pub_video.write_bytes(video_bytes)
+        self.write('storage-hydration.json', {
+            'schema': 'medical_video_project_hydration/v1',
+            'series_id': 'demo',
+            'episode_id': 'ep01',
+            'published_video_rel': 'publish/demo/ep01/video.mp4',
+            'published_video_sha256': video_sha,
+            'entries': [{
+                'kind': 'clone_from_workspace',
+                'rel_path': 'out/video.mp4',
+                'source_rel': 'publish/demo/ep01/video.mp4',
+                'sha256': video_sha,
+                'size': len(video_bytes),
+            }],
+        })
+        (self.project / 'out/video.mp4').unlink()
+
+        sealed = self.selected()
+        self.assertEqual(sealed['status'], 'candidate_available')
+        self.assertEqual(sealed['lifecycle_state'], 'sealed')
+        self.assertEqual(sealed['revision'], before['revision'])
+        self.assertEqual(sealed['media']['artifact_ref'], str(pub_video))
+        self.assertTrue(sealed['review_notes'][0]['matches_current_revision'])
+
 
 if __name__ == '__main__':
     unittest.main()

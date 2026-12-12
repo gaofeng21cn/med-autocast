@@ -146,6 +146,65 @@ def read_object(path: Path) -> dict:
     return value
 
 
+_FAILED_REVIEW_STATES = frozenset(
+    {"failed", "rejected", "blocked", "denied", "disapproved", "invalid"}
+)
+_SATISFIED_REVIEW_STATES = frozenset(
+    {
+        "approved",
+        "passed",
+        "accepted",
+        "verified",
+        "completed",
+        "ok",
+        "decoded_by_renderer",
+    }
+)
+
+
+def _is_failed_review_state(value) -> bool:
+    if value is False:
+        return True
+    if isinstance(value, str):
+        return value.strip().lower() in _FAILED_REVIEW_STATES
+    if isinstance(value, dict):
+        if value.get("accepted") is False or value.get("approved") is False:
+            return True
+        status = value.get("status")
+        if isinstance(status, str) and status.strip().lower() in _FAILED_REVIEW_STATES:
+            return True
+    return False
+
+
+def _is_satisfied_review_state(value) -> bool:
+    if value is True:
+        return True
+    if isinstance(value, str):
+        return value.strip().lower() in _SATISFIED_REVIEW_STATES
+    if isinstance(value, dict):
+        if value.get("accepted") is True or value.get("approved") is True:
+            return True
+        status = value.get("status")
+        if isinstance(status, str) and status.strip().lower() in _SATISFIED_REVIEW_STATES:
+            return True
+    return False
+
+
+def _append_unique_debt(debt_list: list[dict], item: dict) -> None:
+    if not isinstance(item, dict):
+        return
+    if item not in debt_list:
+        debt_list.append(item)
+
+
+def _report_failed_reviews(debts: list[dict]) -> None:
+    failures = [row for row in debts if _is_failed_review_state(row.get("status"))]
+    if failures:
+        label = "交付文案审查未通过" if failures[0].get("review") == "editorial_review" else "交付包含未通过的审查项"
+        details = json.dumps(debts, ensure_ascii=False)
+        raise ValueError(f"{label}，返工清单 {details}")
+
+
 def preflight_native(
     root: Path,
     series: str,
@@ -173,6 +232,12 @@ def preflight_native(
             raise ValueError(f"引用文件不存在：{p}")
         return p
 
+    def resolve_dir(ref, base=root) -> Path:
+        p = (base / ref).resolve()
+        if not any(p.is_relative_to(r) for r in roots):
+            raise ValueError("引用越出工作区；外部存储需显式 --allow-root")
+        return p
+
     config = read_object(path("workbench.yaml"))
     if config.get("schema") != "medical_video_workbench/v2":
         raise ValueError("不支持的工作台合同")
@@ -184,6 +249,21 @@ def preflight_native(
         or episode in (".", "..")
     ):
         raise ValueError("未知系列或无效集号")
+    directories = config.get("directories", {}) if isinstance(config.get("directories"), dict) else {}
+    deliveries_root = resolve_dir(directories.get("deliveries", "deliveries"))
+    publish_series_root = resolve_dir(
+        row.get("publish_root", str(Path(directories.get("publish", "publish")) / series))
+    )
+    episode_folder = (row.get("delivery") or {}).get("episode_dirs", {}).get(episode, episode)
+    if (
+        not isinstance(episode_folder, str)
+        or not episode_folder
+        or Path(episode_folder).name != episode_folder
+        or episode_folder in (".", "..")
+    ):
+        raise ValueError("无效交付目录名称")
+    default_user_dir = publish_series_root / episode_folder
+
     episode_root = (root / row["production_root"] / episode).resolve()
     plan_path, master = path(plan_ref), path(master_ref)
     plan = read_object(plan_path)
@@ -197,12 +277,14 @@ def preflight_native(
         )
         if selected != plan_path:
             raise ValueError("项目不是工作区登记的当前单集")
+        pointer_file = deliveries_root / series / f"{episode}.json"
+        pointer = read_object(path(pointer_file)) if pointer_file.is_file() else None
         delivery_path = (
             path(delivery_ref)
             if delivery_ref
-            else path(
-                read_object(path(f"deliveries/{series}/{episode}.json"))["manifest"]
-            )
+            else path(pointer["manifest"])
+            if pointer and pointer.get("manifest")
+            else path(deliveries_root / series / episode / "manifest.json")
         )
         delivery = read_object(delivery_path)
         if (
@@ -211,11 +293,27 @@ def preflight_native(
             or delivery.get("episode_id") != episode
         ):
             raise ValueError("纸剧场交付身份不一致")
+        if delivery.get("delivery_layout") == "internal_export":
+            user_dir = delivery_path.parent
+        elif (
+            pointer
+            and pointer.get("current")
+            and (
+                not delivery_ref
+                or (pointer.get("manifest") and path(pointer["manifest"]) == delivery_path)
+            )
+        ):
+            user_dir = resolve_dir(pointer["current"])
+        elif (delivery_path.parent / str(delivery.get("video", "video.mp4"))).is_file():
+            user_dir = delivery_path.parent
+        else:
+            user_dir = default_user_dir
+
         sha = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
         current = read_object(path("out/current.json", project))
         if path(current["path"]) != master:
             raise ValueError("不是当前选择的成片")
-        published = path(delivery["video"], delivery_path.parent)
+        published = path(delivery["video"], user_dir)
         if not sha(master) == sha(published) == delivery["sha256"] == current["sha256"]:
             raise ValueError("交付不是当前成片字节")
         for key, ref in [
@@ -232,6 +330,8 @@ def preflight_native(
         mix = read_object(path("audio/mix-receipt.json", project))
         if mix.get("voice_sha256") != sha(path(plan["voice"], project)):
             raise ValueError("交付后旁白已变化")
+        if (project / "audio/needs-remix.json").is_file():
+            raise ValueError("旁白已更新且存在待混音标记，请重新混音与交付")
         artifacts = delivery.get("artifacts", {})
         score_copy = path(artifacts.get("score", "score.json"), delivery_path.parent)
         narration_copy = path(artifacts.get("narration_script", "narration.json"), delivery_path.parent)
@@ -241,8 +341,66 @@ def preflight_native(
             path(plan["narration"], project)
         ):
             raise ValueError("交付文稿与当前项目不一致")
-        path(artifacts.get("subtitles", "subtitles.srt"), delivery_path.parent)
-        claims = delivery.get("reviews", {})
+        subtitles_ref = artifacts.get("subtitles", "subtitles.srt")
+        subtitles_base = (
+            user_dir
+            if (user_dir / str(subtitles_ref)).is_file() or delivery.get("delivery_layout") != "internal_export"
+            else delivery_path.parent
+        )
+        subtitles_file = path(subtitles_ref, subtitles_base)
+        project_score = read_object(path(plan["score"], project))
+        if project_score.get("cues") and not subtitles_file.read_text(encoding="utf-8").strip():
+            raise ValueError("交付字幕为空")
+
+        pub_copy = delivery.get("publication_copy")
+        if isinstance(pub_copy, dict):
+            if pub_copy.get("catalog") and pub_copy.get("catalog_sha256"):
+                if sha(path(pub_copy["catalog"])) != pub_copy["catalog_sha256"]:
+                    raise ValueError("交付文案目录已变化，请重新打包交付")
+            copy_artifacts = pub_copy.get("artifacts")
+            if isinstance(copy_artifacts, dict):
+                for platform_key, copy_meta in copy_artifacts.items():
+                    if isinstance(copy_meta, dict) and copy_meta.get("path") and copy_meta.get("sha256"):
+                        if sha(path(copy_meta["path"], user_dir)) != copy_meta["sha256"]:
+                            raise ValueError(f"交付平台文案 {platform_key} 与打包回执不一致")
+
+        raw_claims = delivery.get("reviews", {})
+        if not isinstance(raw_claims, dict):
+            raise ValueError("交付审查声明必须为对象")
+        claims = dict(raw_claims)
+        paper_debt: list[dict] = []
+        for inherited in delivery.get("quality_debt", []) or []:
+            if isinstance(inherited, dict):
+                _append_unique_debt(paper_debt, dict(inherited))
+        for review_key, review_val in claims.items():
+            if _is_failed_review_state(review_val) or not _is_satisfied_review_state(review_val):
+                _append_unique_debt(paper_debt, {"review": review_key, "status": review_val})
+        if isinstance(pub_copy, dict) and "editorial_review" in pub_copy:
+            editorial_val = pub_copy["editorial_review"]
+            if _is_failed_review_state(editorial_val) or not _is_satisfied_review_state(editorial_val):
+                _append_unique_debt(
+                    paper_debt,
+                    {"review": "editorial_review", "status": editorial_val},
+                )
+        timing_file = project / "audio/timing-receipt.json"
+        if timing_file.is_file():
+            timing_data = read_object(path(timing_file))
+            if timing_data.get("source_beats_without_audio") or timing_data.get(
+                "narration_text_changes_need_new_audio"
+            ):
+                _append_unique_debt(
+                    paper_debt,
+                    {
+                        "code": "incomplete_narration_audio_coverage",
+                        "status": "pending",
+                        "source_beats_without_audio": timing_data.get("source_beats_without_audio", []),
+                        "narration_text_changes_need_new_audio": timing_data.get(
+                            "narration_text_changes_need_new_audio", []
+                        ),
+                    },
+                )
+        _report_failed_reviews(paper_debt)
+
         return {
             "schema": "med_autocast_native_preflight/v1",
             "status": "passed",
@@ -252,11 +410,10 @@ def preflight_native(
             "plan": str(plan_path),
             "master": str(master),
             "delivery": str(delivery_path),
+            "publish_directory": str(user_dir),
             "video_bytes_equal": True,
             "review_claims": claims,
-            "quality_debt": [
-                {"review": k, "status": v} for k, v in claims.items() if v == "pending"
-            ],
+            "quality_debt": paper_debt,
             "domain_quality_approved": False,
             "publication_authorized": False,
             "release_eligible": False,
@@ -395,9 +552,18 @@ def preflight_native(
         or abs(previous - float(expected_duration)) > 0.3
     ):
         raise ValueError("时间轴与登记音轨时长不一致")
-    internal_manifest = root / "deliveries" / series / "manifest.json"
-    delivery_path = path(delivery_ref or (str(internal_manifest) if internal_manifest.is_file()
-                                         else str(Path(row["publish_root"]) / "manifest.json")))
+    internal_episode_manifest = deliveries_root / series / episode / "manifest.json"
+    internal_series_manifest = deliveries_root / series / "manifest.json"
+    delivery_path = path(
+        delivery_ref
+        or (
+            str(internal_episode_manifest)
+            if internal_episode_manifest.is_file()
+            else str(internal_series_manifest)
+            if internal_series_manifest.is_file()
+            else str(publish_series_root / "manifest.json")
+        )
+    )
     delivery = read_object(delivery_path)
     if (
         delivery.get("schema")
@@ -415,7 +581,25 @@ def preflight_native(
     entry = entries[0]
     if entry.get("source") and path(entry["source"]) != master:
         raise ValueError("交付清单来源不是当前选定母版")
-    published = path(entry.get("video") or f"{episode}/video.mp4", delivery_path.parent)
+    is_split_deliveries_layout = (
+        delivery_path.is_relative_to(deliveries_root)
+        or delivery.get("delivery_layout") == "latest_only"
+    )
+    raw_video_ref = entry.get("video")
+    if raw_video_ref and Path(raw_video_ref).is_absolute():
+        published = path(raw_video_ref)
+    elif is_split_deliveries_layout:
+        candidate_in_record = (
+            delivery_path.parent / (raw_video_ref or f"{episode}/video.mp4")
+        ).resolve()
+        if candidate_in_record.is_file():
+            published = path(candidate_in_record)
+        elif not raw_video_ref or Path(raw_video_ref).parent == Path("."):
+            published = path(raw_video_ref or "video.mp4", default_user_dir)
+        else:
+            published = path(raw_video_ref, publish_series_root)
+    else:
+        published = path(raw_video_ref or f"{episode}/video.mp4", delivery_path.parent)
     filecmp.clear_cache()
     if not filecmp.cmp(master, published, shallow=False):
         raise ValueError("交付视频与当前母版字节不一致")
@@ -441,11 +625,27 @@ def preflight_native(
     finally:
         sys.path.remove(scripts)
     path("发布交付包.md", published.parent)
-    if (published.parent / "字幕.srt").is_file() and not filecmp.cmp(
-        srt, path("字幕.srt", published.parent), shallow=False
-    ):
-        raise ValueError("交付字幕与制作单不一致")
-    review_path = path(entry["review"], delivery_path.parent) if entry.get("review") else published.parent / "审看记录.json"
+    published_srt = published.parent / "字幕.srt"
+    if published_srt.is_file():
+        if not filecmp.cmp(srt, path("字幕.srt", published.parent), shallow=False):
+            raise ValueError("交付字幕与制作单不一致")
+    elif is_split_deliveries_layout:
+        raise ValueError(f"交付目录缺少字幕文件：{published_srt}")
+    else:
+        _append_unique_debt(
+            debt,
+            {
+                "review": "delivery_subtitles",
+                "status": "missing",
+                "reason": "旧版发布目录未包含独立 字幕.srt",
+            },
+        )
+    if entry.get("review"):
+        review_path = path(entry["review"], delivery_path.parent)
+    elif (deliveries_root / series / episode / "审看记录.json").is_file():
+        review_path = deliveries_root / series / episode / "审看记录.json"
+    else:
+        review_path = published.parent / "审看记录.json"
     review = read_object(path(review_path)) if review_path.is_file() else {}
     for field, expected in [
         ("production_plan", plan_path),
@@ -486,17 +686,39 @@ def preflight_native(
             }
         )
     # Series summaries cannot approve a newly selected episode revision.
-    claims = {
-        key: review.get(key, "pending")
-        for key in (
-            "technical_qa",
-            "sampled_semantic_review",
-            "full_motion_review",
-            "full_listening",
-            "tone_consistency",
-            "medical_review",
-        )
-    }
+    standard_review_keys = (
+        "technical_qa",
+        "sampled_semantic_review",
+        "full_motion_review",
+        "full_listening",
+        "tone_consistency",
+        "medical_review",
+    )
+    # Retain failed decisions even when a different source has a later pass.
+    claims = {}
+    for record in (delivery, entry, review):
+        nested = record.get("reviews")
+        for source in (nested if isinstance(nested, dict) else {}, record):
+            for key, value in source.items():
+                if source is record and key not in standard_review_keys and not key.endswith("_review"):
+                    continue
+                if key == "source_review" or value == "see_individual_review_records":
+                    continue
+                if _is_failed_review_state(value):
+                    _append_unique_debt(debt, {"review": key, "status": value})
+                claims[key] = value
+    for key in standard_review_keys:
+        claims.setdefault(key, "pending")
+
+    for container in (delivery, entry, review):
+        for inherited in container.get("quality_debt", []) or []:
+            if isinstance(inherited, dict):
+                _append_unique_debt(debt, dict(inherited))
+    for key, val in claims.items():
+        if not _is_satisfied_review_state(val):
+            _append_unique_debt(debt, {"review": key, "status": val})
+    _report_failed_reviews(debt)
+
     return {
         "schema": "med_autocast_native_preflight/v1",
         "status": "passed",

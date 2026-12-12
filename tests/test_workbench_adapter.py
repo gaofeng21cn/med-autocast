@@ -164,5 +164,195 @@ class NativeContractTests(unittest.TestCase):
         self.assertNotEqual(run_tool(self.root,'package_review',args,True),0)
         self.assertEqual((self.root/'publish/s/manifest.json').read_bytes(),before)
 
+    def _setup_paper_project_split_delivery(self, *, reviews=None, extra_debt=None, editorial_review='pending'):
+        import hashlib
+        sha = lambda b: hashlib.sha256(b).hexdigest()
+        proj = self.root / 'productions/s/01_paper'
+        pub = self.root / 'publish/s/01_paper'
+        rec = self.root / 'deliveries/s/01_paper'
+        for d in (proj / 'dist', proj / 'audio', proj / 'preproduction', proj / 'out', pub, rec):
+            d.mkdir(parents=True, exist_ok=True)
+        score_bytes = json.dumps({'duration': 4.0, 'cues': [{'start': 0.0, 'end': 4.0, 'text': '医学证据核验'}]}).encode()
+        narration_bytes = json.dumps({'beats': [{'id': 'B1', 'text': '医学证据核验'}]}).encode()
+        bundle_bytes = b'console.log("paper film");'
+        voice_bytes = b'RIFF-voice-pcm'
+        mix_bytes = b'RIFF-mix-pcm'
+        video_bytes = b'MP4-paper-master-bytes'
+        (proj / 'score.json').write_bytes(score_bytes)
+        (proj / 'preproduction/narration.json').write_bytes(narration_bytes)
+        (proj / 'dist/film.js').write_bytes(bundle_bytes)
+        (proj / 'audio/narration-normalized.wav').write_bytes(voice_bytes)
+        (proj / 'audio.wav').write_bytes(mix_bytes)
+        master_file = proj / 'out/review-current.mp4'
+        master_file.write_bytes(video_bytes)
+        self.dump('productions/s/01_paper/project.json', {
+            'schema': 'paper_project/v1',
+            'series_id': 's',
+            'episode_id': '01_paper',
+            'score': 'score.json',
+            'narration': 'preproduction/narration.json',
+            'voice': 'audio/narration-normalized.wav',
+            'audio': 'audio.wav',
+        })
+        self.dump('productions/s/01_paper/dist/build-receipt.json', {
+            'inputs': {'score.json': sha(score_bytes)},
+            'bundle_sha256': sha(bundle_bytes),
+        })
+        self.dump('productions/s/01_paper/audio/mix-receipt.json', {
+            'voice_sha256': sha(voice_bytes),
+            'score_sha256': sha(score_bytes),
+            'audio_sha256': sha(mix_bytes),
+        })
+        self.dump('productions/s/01_paper/out/current.json', {
+            'status': 'rendered',
+            'path': str(master_file),
+            'sha256': sha(video_bytes),
+            'score_sha256': sha(score_bytes),
+            'bundle_sha256': sha(bundle_bytes),
+            'audio_sha256': sha(mix_bytes),
+        })
+        wb = yaml.safe_load((self.root / 'workbench.yaml').read_text())
+        wb['series']['s'].setdefault('episodes', {})['01_paper'] = {
+            'project': 'productions/s/01_paper',
+            'entry': 'project.json',
+        }
+        self.dump('workbench.yaml', wb)
+
+        # Split layout: video.mp4 & subtitles.srt ONLY in publish/, manifest/score/narration ONLY in deliveries/
+        (pub / 'video.mp4').write_bytes(video_bytes)
+        (pub / 'subtitles.srt').write_text('1\n00:00:00,000 --> 00:00:04,000\n医学证据核验\n', encoding='utf-8')
+        (rec / 'score.json').write_bytes(score_bytes)
+        (rec / 'narration.json').write_bytes(narration_bytes)
+        manifest_file = rec / 'manifest.json'
+        self.dump('deliveries/s/01_paper/manifest.json', {
+            'schema': 'paper_review_delivery/v1',
+            'series_id': 's',
+            'episode_id': '01_paper',
+            'delivery_layout': 'latest_only',
+            'video': 'video.mp4',
+            'sha256': sha(video_bytes),
+            'score_sha256': sha(score_bytes),
+            'bundle_sha256': sha(bundle_bytes),
+            'audio_sha256': sha(mix_bytes),
+            'reviews': reviews or {
+                'technical': 'decoded_by_renderer',
+                'visual': 'approved',
+                'full_motion': 'needs_revision',
+                'full_listening': 'pending',
+                'medical': 'pending',
+            },
+            'quality_debt': list(extra_debt or [{'code': 'cover_pending', 'owner_stage': 'review-handoff'}]),
+            'artifacts': {
+                'video': 'video.mp4',
+                'subtitles': 'subtitles.srt',
+                'score': str(rec / 'score.json'),
+                'narration_script': str(rec / 'narration.json'),
+            },
+            'publication_copy': {
+                'editorial_review': editorial_review,
+            },
+        })
+        self.dump('deliveries/s/01_paper.json', {
+            'current': str(pub),
+            'manifest': str(manifest_file),
+            'layout': 'latest_only',
+        })
+        return master_file
+
+    def test_paper_project_split_publish_and_deliveries_layout_preflight(self):
+        master_file = self._setup_paper_project_split_delivery()
+        self.assertFalse((self.root / 'deliveries/s/01_paper/video.mp4').exists())
+        self.assertFalse((self.root / 'deliveries/s/01_paper/subtitles.srt').exists())
+        res = preflight_native(
+            self.root,
+            's',
+            '01_paper',
+            'productions/s/01_paper/project.json',
+            str(master_file),
+        )
+        self.assertEqual(res['status'], 'passed')
+        self.assertEqual(res['publish_directory'], str((self.root / 'publish/s/01_paper').resolve()))
+        debt_codes = {d.get('code') or f"{d.get('review')}:{d.get('status')}" for d in res['quality_debt']}
+        self.assertIn('cover_pending', debt_codes)
+        self.assertIn('full_motion:needs_revision', debt_codes)
+        self.assertIn('medical:pending', debt_codes)
+        self.assertIn('editorial_review:pending', debt_codes)
+        self.assertNotIn('visual:approved', debt_codes)
+        self.assertNotIn('technical:decoded_by_renderer', debt_codes)
+
+    def test_paper_project_rejects_failed_review_and_empty_subtitles(self):
+        master_file = self._setup_paper_project_split_delivery(
+            reviews={'technical': 'decoded_by_renderer', 'medical': 'rejected'}
+        )
+        with self.assertRaisesRegex(ValueError, '未通过的审查项.*cover_pending.*medical'):
+            preflight_native(
+                self.root,
+                's',
+                '01_paper',
+                'productions/s/01_paper/project.json',
+                str(master_file),
+            )
+
+        master_file = self._setup_paper_project_split_delivery(
+            reviews={'technical': 'decoded_by_renderer', 'medical': 'approved'},
+            editorial_review='failed',
+        )
+        with self.assertRaisesRegex(ValueError, '文案审查未通过'):
+            preflight_native(
+                self.root,
+                's',
+                '01_paper',
+                'productions/s/01_paper/project.json',
+                str(master_file),
+            )
+
+    def test_video_plan_deliveries_manifest_resolves_publish_video_and_checks_failed_reviews(self):
+        (self.root / 'publish/s/manifest.json').unlink()
+        shutil.copyfile(self.ep / 'text.srt', self.publish / '字幕.srt')
+        self.dump('deliveries/s/manifest.json', {
+            'schema': 'medical_video_review_package/v1',
+            'series_id': 's',
+            'delivery_layout': 'latest_only',
+            'episodes': [{'id': '01_example', 'source': self.master, 'video': 'video.mp4'}],
+        })
+        self.dump('deliveries/s/01_example/审看记录.json', {
+            'episode': '01_example',
+            'production_plan': 'productions/s/01_example/review/production_plan.yaml',
+            'video_source': self.master,
+            'audio_source': 'productions/s/01_example/audio.wav',
+            'srt_source': 'productions/s/01_example/text.srt',
+            'technical_qa': 'passed',
+            'medical_review': 'pending',
+        })
+        res = self.check()
+        self.assertEqual(res['status'], 'passed')
+        review_debts = {d.get('review'): d.get('status') for d in res['quality_debt'] if 'review' in d}
+        self.assertEqual(review_debts.get('medical_review'), 'pending')
+        self.assertNotIn('technical_qa', review_debts)
+
+        manifest_path = self.root / 'deliveries/s/manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['episodes'][0]['reviews'] = {'technical_qa': 'failed'}
+        self.dump('deliveries/s/manifest.json', manifest)
+        with self.assertRaisesRegex(ValueError, '未通过的审查项.*technical_qa'):
+            self.check()
+        del manifest['episodes'][0]['reviews']
+        self.dump('deliveries/s/manifest.json', manifest)
+
+        # Missing subtitles in latest_only deliveries layout must fail closed
+        (self.publish / '字幕.srt').unlink()
+        with self.assertRaisesRegex(ValueError, '缺少字幕文件'):
+            self.check()
+        shutil.copyfile(self.ep / 'text.srt', self.publish / '字幕.srt')
+
+        # Failed medical_review must fail preflight
+        self.dump('deliveries/s/01_example/审看记录.json', {
+            'episode': '01_example',
+            'production_plan': 'productions/s/01_example/review/production_plan.yaml',
+            'medical_review': 'failed',
+        })
+        with self.assertRaisesRegex(ValueError, '未通过的审查项.*medical_review'):
+            self.check()
+
 
 if __name__=='__main__':unittest.main()

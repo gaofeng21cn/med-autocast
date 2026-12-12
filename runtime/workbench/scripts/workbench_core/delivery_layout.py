@@ -107,6 +107,52 @@ def prune_archived_versions(
     return removed
 
 
+def _write_json_durable(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            dir=path.parent,
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+        try:
+            dir_fd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+
+
+def _verify_compaction_receipt(receipt_path: Path, expected_records: Sequence[dict[str, Any]]) -> None:
+    persisted = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if not isinstance(persisted, dict) or not isinstance(persisted.get("records"), list):
+        raise RuntimeError(f"compaction receipt invalid at {receipt_path}")
+    by_target = {str(r.get("target")): r for r in persisted["records"] if isinstance(r, dict)}
+    for expected in expected_records:
+        target = str(expected["target"])
+        row = by_target.get(target)
+        if row is None or row.get("source_sha256") != expected["source_sha256"] or row.get("target_sha256") != expected["target_sha256"]:
+            raise RuntimeError(f"compaction receipt verification mismatch for {target}")
+        if not Path(target).is_file():
+            raise RuntimeError(f"compacted FLAC missing before unlink: {target}")
+
+
 def compact_archived_wav_files(
     version_dir: Path,
     *,
@@ -119,7 +165,19 @@ def compact_archived_wav_files(
     """Losslessly archive RIFF WAV files in `version_dir` as exact-restore FLAC + JSON receipt."""
     if not version_dir.is_dir() or not which(flac_bin):
         return None
-    records: list[dict[str, Any]] = []
+    receipt_path = version_dir / compaction_filename
+    prior_records: dict[str, dict[str, Any]] = {}
+    if receipt_path.is_file():
+        try:
+            existing = json.loads(receipt_path.read_text(encoding="utf-8"))
+            for row in existing.get("records", []):
+                if isinstance(row, dict) and row.get("target") and Path(str(row["target"])).is_file():
+                    prior_records[str(row["target"])] = row
+        except (OSError, ValueError):
+            prior_records = {}
+
+    new_records: list[dict[str, Any]] = []
+    pending_unlinks: list[tuple[Path, dict[str, Any]]] = []
     for wav_path in sorted(version_dir.glob("*.wav")):
         if wav_path.is_symlink() or not wav_path.is_file():
             continue
@@ -150,38 +208,52 @@ def compact_archived_wav_files(
                 os.replace(tmp_flac, flac_path)
                 os.utime(flac_path, ns=(st_src.st_atime_ns, st_src.st_mtime_ns))
                 st_dst = flac_path.stat()
-                records.append(
-                    {
-                        "source": str(wav_path),
-                        "target": str(flac_path),
-                        "kind": "audio_retained",
-                        "source_sha256": source_sha,
-                        "restored_wav_sha256": source_sha,
-                        "target_sha256": sha256_file(flac_path),
-                        "size": st_src.st_size,
-                        "allocated_bytes": st_src.st_blocks * 512,
-                        "target_size": st_dst.st_size,
-                        "target_allocated_bytes": st_dst.st_blocks * 512,
-                    }
-                )
-                wav_path.unlink()
+                rec = {
+                    "source": str(wav_path),
+                    "target": str(flac_path),
+                    "kind": "audio_retained",
+                    "source_sha256": source_sha,
+                    "restored_wav_sha256": source_sha,
+                    "target_sha256": sha256_file(flac_path),
+                    "size": st_src.st_size,
+                    "allocated_bytes": st_src.st_blocks * 512,
+                    "target_size": st_dst.st_size,
+                    "target_allocated_bytes": st_dst.st_blocks * 512,
+                }
+                new_records.append(rec)
+                pending_unlinks.append((wav_path, rec))
             finally:
                 tmp_flac.unlink(missing_ok=True)
                 tmp_wav.unlink(missing_ok=True)
         except (OSError, subprocess.CalledProcessError):
             continue
-    if not records:
+    if not new_records and not prior_records:
         return None
-    receipt = {
+    merged_by_target = dict(prior_records)
+    for rec in new_records:
+        merged_by_target[str(rec["target"])] = rec
+    records = list(merged_by_target.values())
+    receipt: dict[str, Any] = {
         "schema": compaction_schema,
         "directory": str(version_dir),
         "kind": "audio_retained",
         "policy": "lossless_flac_exact_wav_bytes_recoverable",
+        "status": "compacted",
         "records": records,
     }
-    receipt_path = version_dir / compaction_filename
-    receipt_path.parent.mkdir(parents=True, exist_ok=True)
-    receipt_path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_json_durable(receipt_path, receipt)
+    _verify_compaction_receipt(receipt_path, new_records)
+
+    unlink_errors: list[str] = []
+    for wav_path, _rec in pending_unlinks:
+        try:
+            wav_path.unlink(missing_ok=True)
+        except OSError as exc:
+            unlink_errors.append(f"{wav_path.name}:{exc}")
+    if unlink_errors:
+        receipt["status"] = "partial_unlink"
+        receipt["unlink_errors"] = unlink_errors
+        _write_json_durable(receipt_path, receipt)
     return receipt
 
 

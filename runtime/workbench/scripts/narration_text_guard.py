@@ -35,6 +35,10 @@ WRONG_PINYIN_RULES: list[tuple[str, str, str]] = [
     ("泌", "BI4", "「泌」在分泌/内分泌/泌尿中应读 MI4"),
     ("秘", "MI4", "「秘」在便秘中应读 BIAN4 BI4"),
     ("骨", "GU1", "「骨」在骨盆/骨松/骨质/耻骨中应读 GU3"),
+    ("冠", "GUAN4", "「冠」在冠脉/冠状动脉/冠心病中应读阴平 GUAN1，不应标 GUAN4"),
+    ("屏", "PING2", "「屏」在屏气/屏住呼吸中应读上声 BING3，不应标 PING2"),
+    ("粘", "NIAN2", "「粘」在粘连（肠粘连/术后粘连）中应读阴平 ZHAN1，不应标 NIAN2"),
+    ("焯", "ZHUO2", "「焯」在焯水/焯烫去草酸中应读阴平 CHAO1，不应标 ZHUO2"),
 ]
 DE_COMMA_ALLOWED_AFTER_RE = re.compile(
     r"^(因为|所以|而且|并且|但是|但|可|不过|而是|反而|否则|如果|若|虽|哪怕|只要|除非|"
@@ -234,13 +238,23 @@ def validate_narration_beats(
         # 2d. Block known wrong-tone medical pinyin annotations (e.g. `<血|XUE3>` -> "抽雪")
         for m_ann in ANNOTATION_RE.finditer(tts):
             word, phones = m_ann.group(1), m_ann.group(2).upper().split()
+            local_ctx = strip_annotations(tts[max(0, m_ann.start() - 3) : min(len(tts), m_ann.end() + 5)])
             for char, bad_py, hint in WRONG_PINYIN_RULES:
                 if char in word and bad_py in phones:
-                    if bad_py == "GU1" and any(ok in word for ok in ("骨朵", "骨碌")):
+                    if bad_py == "GU1" and any(ok in word or ok in local_ctx for ok in ("骨朵", "骨碌")):
                         continue
-                    if bad_py == "MI4" and "便秘" not in word and "便秘" not in raw_text:
+                    if bad_py == "MI4" and "便秘" not in word and "便秘" not in local_ctx:
                         continue
-                    if bad_py == "JUN4" and any(ok in raw_text for ok in ("菌子", "菌菇", "香菌")):
+                    if bad_py == "JUN4" and any(ok in word or ok in local_ctx for ok in ("菌子", "菌菇", "香菌")):
+                        continue
+                    if bad_py == "GUAN4" and any(ok in word or ok in local_ctx for ok in ("冠军", "夺冠", "桂冠")):
+                        continue
+                    if bad_py == "PING2":
+                        if any(ok in word for ok in ("屏幕", "屏障", "屏蔽", "屏风")):
+                            continue
+                        if not any(k in word or k in local_ctx for k in ("屏气", "屏住", "屏息")):
+                            continue
+                    if bad_py == "NIAN2" and "粘连" not in word and "粘连" not in local_ctx:
                         continue
                     errors.append({
                         "beat": bid,

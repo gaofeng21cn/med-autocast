@@ -14,7 +14,10 @@ class PolyphoneAndGuiEnvContributionTests(unittest.TestCase):
     def test_medical_polyphone_scanner_flags_clinical_heteronyms(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script_file = Path(tmp) / "narration.txt"
-            script_file.write_text("做完血常规发现高血压合并冠心病，医生开具处方排查咯血与肠粘连综合征。\n", encoding="utf-8")
+            script_file.write_text(
+                "做完血常规发现高血压合并冠心病，冠脉造影前练习屏气；术后做踝泵防肺栓塞，排查咯血、肠粘连综合征、枸橼酸结石焯水与椎间盘腔隙伪影。\n",
+                encoding="utf-8",
+            )
             proc = subprocess.run(
                 ["python3", str(ROOT / "runtime/workbench/scripts/check_medical_polyphones.py"), "--script", str(script_file)],
                 capture_output=True,
@@ -23,7 +26,10 @@ class PolyphoneAndGuiEnvContributionTests(unittest.TestCase):
             )
             rep = json.loads(proc.stdout)
             self.assertTrue(rep["ok"])
-            for expected in ("血常规", "高血压", "冠心病", "处方", "咯血", "粘连", "综合征"):
+            for expected in (
+                "血常规", "高血压", "冠心病", "冠脉", "屏气", "踝泵",
+                "肺栓塞", "咯血", "粘连", "综合征", "枸橼酸", "焯水", "椎间盘", "腔隙", "伪影",
+            ):
                 self.assertIn(expected, rep["unique_phrases"])
 
     def test_app_contribution_survives_system_python_without_pyyaml(self) -> None:

@@ -339,6 +339,52 @@ class FirstDraftPreflightTests(unittest.TestCase):
             self.assertNotIn("puppet_rig_atlas_bounds_mismatch", ok_report["quality_debt"])
             self.assertEqual(ok_report["manifest"]["scale_contract"]["rig_atlas_mismatches"], [])
 
+    def test_preflight_surfaces_papercut_visual_guardrail_lint_hits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "src").mkdir()
+            (project / "src/stage.ts").write_text(
+                """
+export function pillTag(c: any, text: string, x: number, y: number, w: number) {
+  const sz = 26;
+  c.stage.text(text, x, y, sz, '#163f3a');
+}
+export function reveal(c: any, a: string, b: string) {
+  const im = c.stage.images[a], other = c.stage.images[b];
+  if (im.width !== other.width || im.height !== other.height) throw Error('mismatch');
+}
+""",
+                encoding="utf-8",
+            )
+            (project / "src/episodeshots.ts").write_text(
+                """
+export const shots = [
+  {
+    id: 'S01',
+    render(c: any) {
+      title(c, '急症红旗信号', true);
+      note(c, '深底缺省深墨字', 640, 500, 32);
+    },
+  },
+];
+""",
+                encoding="utf-8",
+            )
+            (project / "asset_manifest.json").write_text(
+                json.dumps({
+                    "schema": "medical_animation_assets/v1",
+                    "assets": [],
+                    "shots": [{"shot_id": "S01", "asset_ids": []}],
+                }),
+                encoding="utf-8",
+            )
+            report = preflight(project, scan_interactions=False)
+            self.assertIn("visual_guardrail_lint_hits", report["quality_debt"])
+            rules = set(report["guardrail_lint"]["by_rule"].keys())
+            self.assertIn("G12_unfitted_card_fixed_font", rules)
+            self.assertIn("G23_pixel_strict_reveal_throw", rules)
+            self.assertIn("G10_dark_mat_low_contrast_note", rules)
+
 
 if __name__ == "__main__":
     unittest.main()

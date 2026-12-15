@@ -339,6 +339,32 @@ class NarrationTextGuardTests(unittest.TestCase):
             self.assertTrue(any(d["code"] == "conflicting_pinyin_annotation" for d in rep["diagnostics"]))
             self.assertTrue(any(t["phrase"] == "骨盆" for t in rep["targets"]))
 
+    def test_blocks_multi_specialty_wrong_tones_and_audits_new_clinical_terms(self):
+        bad_beats = [
+            {
+                "id": "B01",
+                "text": "做冠脉造影前练习屏气，预防术后粘连并把菠菜焯水。",
+                "tts_text": "做<冠脉|GUAN4 MAI4>造影前练习<屏气|PING2 QI4>，预防术后<粘连|NIAN2 LIAN2>并把菠菜<焯水|ZHUO2 SHUI3>。",
+            }
+        ]
+        res_bad = validate_narration_beats(bad_beats, normalize=False)
+        wrong_tones = [e for e in res_bad["errors"] if e["code"] == "wrong_pinyin_tone"]
+        self.assertEqual(len(wrong_tones), 4)
+
+        ok_beats = [
+            {
+                "id": "B01",
+                "text": "看着屏幕做冠脉造影前练习屏气，预防术后粘连并把菠菜焯水。",
+                "tts_text": "看着<屏幕|PING2 MU4>做<冠脉|GUAN1 MAI4>造影前练习<屏气|BING3 QI4>，预防术后<粘连|ZHAN1 LIAN2>并把菠菜<焯水|CHAO1 SHUI3>。",
+            }
+        ]
+        res_ok = validate_narration_beats(ok_beats, normalize=False)
+        self.assertEqual(res_ok["errors"], [])
+
+        for phrase in ("冠脉", "肺栓塞", "屏气", "踝泵", "腘窝", "尿潴留", "枸橼酸", "椎间盘", "蛛网膜", "腔隙", "转氨酶"):
+            self.assertIn(phrase, audit_pronunciation.RISK_PATTERNS)
+            self.assertIn(phrase, audit_pronunciation.TARGET_CHAR)
+
 
 if __name__ == "__main__":
     unittest.main()

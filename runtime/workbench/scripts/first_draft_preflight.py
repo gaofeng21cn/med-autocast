@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from _opl_file_hash import sha256_file
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -323,6 +324,165 @@ def _naturalness_brief(project: Path) -> dict[str, Any]:
     }
 
 
+_COMMENT_RE = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
+_STRING_LITERAL_RE = re.compile(r"(['\"`])((?:\\.|(?!\1)[^\\\n])*)\1")
+_DOUBLE_NEG_CROSS_RE = re.compile(r"[×✕✖].*(?:不能|不是|别|勿|并非|不要|不可|不用|不该)|(?:不能|不是|别|勿|并非|不要|不可|不用|不该).*[×✕✖]")
+_KAITI_FONT_RE = re.compile(r"['\"][^'\"]*(?:Kaiti\s*SC|STKaiti)[^'\"]*['\"]")
+_PIXEL_STRICT_REVEAL_RE = re.compile(r"\b(?:im|imgA|aImg)\.width\s*!==\s*(?:other|imgB|bImg)\.width\b")
+_DARK_MAT_HEADING_RE = re.compile(
+    r"\b(?:title|drawFittedStageHeading)\s*\([^;\n]*,\s*(?:true\b|\{[^{}\n]*\bdark\s*:\s*true\b)"
+)
+_DARK_INK_ARG_RE = re.compile(r"^(?:ink|_ink|['\"]#(?:163f3a|0a1917|132a25|111|000)['\"])$", re.IGNORECASE)
+
+
+def _extract_balanced_span(text: str, open_pos: int, open_ch: str, close_ch: str) -> str:
+    depth = 0
+    quote: str | None = None
+    escaped = False
+    for idx in range(open_pos, len(text)):
+        ch = text[idx]
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+        elif ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[open_pos : idx + 1]
+    return text[open_pos : min(len(text), open_pos + 1200)]
+
+
+def _split_call_args(call_expr: str) -> list[str]:
+    inner = call_expr.strip()
+    if inner.startswith("(") and inner.endswith(")"):
+        inner = inner[1:-1]
+    args: list[str] = []
+    cur: list[str] = []
+    depth = 0
+    quote: str | None = None
+    escaped = False
+    for ch in inner:
+        if quote is not None:
+            cur.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            cur.append(ch)
+        elif ch in ("(", "[", "{"):
+            depth += 1
+            cur.append(ch)
+        elif ch in (")", "]", "}"):
+            depth = max(0, depth - 1)
+            cur.append(ch)
+        elif ch == "," and depth == 0:
+            args.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    tail = "".join(cur).strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
+def inspect_visual_guardrails(project: Path) -> dict[str, Any]:
+    """Fast static pre-render lint for recurring stage typography, contrast, and 1:1 reveal defects."""
+    src_dir = project / "src"
+    if not src_dir.is_dir():
+        return {"count": 0, "by_rule": {}, "findings": []}
+    findings: list[dict[str, Any]] = []
+    for ts_path in sorted(src_dir.rglob("*.ts")):
+        if "kit" in ts_path.parts:
+            continue
+        raw = ts_path.read_text(encoding="utf-8", errors="ignore")
+        clean = _COMMENT_RE.sub(lambda m: "".join("\n" if ch == "\n" else " " for ch in m.group(0)), raw)
+        rel_name = ts_path.name
+        line_no = lambda pos: clean.count("\n", 0, pos) + 1
+
+        for m in _KAITI_FONT_RE.finditer(clean):
+            findings.append({
+                "rule_id": "G10_legacy_kaiti_font",
+                "file": rel_name,
+                "line": line_no(m.start()),
+                "message": "源码显式使用 Kaiti SC/STKaiti 细楷体，360px 易粘连；请改用无衬线粗体",
+            })
+        for m in _STRING_LITERAL_RE.finditer(clean):
+            lit = m.group(2)
+            if _DOUBLE_NEG_CROSS_RE.search(lit):
+                findings.append({
+                    "rule_id": "G02_double_negation_cross",
+                    "file": rel_name,
+                    "line": line_no(m.start()),
+                    "message": f"反例卡命中红叉×与否定词双重否定（{lit[:36]}）",
+                })
+        for m in re.finditer(r"\bfunction\s+(pillTag|checklistCard)\s*\(", clean):
+            bstart = clean.find("{", m.end())
+            if bstart != -1:
+                body = _extract_balanced_span(clean, bstart, "{", "}")
+                if not re.search(
+                    r"\b(?:drawFittedPillTag|drawFittedChecklistCard|fitCanvasFontSize|fitFontSize|measureText)\b|\.label\s*\(",
+                    body,
+                ):
+                    findings.append({
+                        "rule_id": "G12_unfitted_card_fixed_font",
+                        "file": rel_name,
+                        "line": line_no(m.start()),
+                        "message": f"{m.group(1)}() 固定字号配限宽纸卡易致长阈值文案溢边；请使用 kit/papercutStage 自适应卡片原语",
+                    })
+        for m in _PIXEL_STRICT_REVEAL_RE.finditer(clean):
+            findings.append({
+                "rule_id": "G23_pixel_strict_reveal_throw",
+                "file": rel_name,
+                "line": line_no(m.start()),
+                "message": "reveal() 使用严格像素相等校验会阻断同比例不同分辨率 1:1 剪纸对；请改用 drawAspectMatchedReveal",
+            })
+        shot_matches = list(re.finditer(r"\bid\s*:\s*(['\"])S\d+\1", clean))
+        blocks = (
+            [(0, clean)]
+            if not shot_matches
+            else [
+                (
+                    m.start(),
+                    clean[m.start() : (shot_matches[i + 1].start() if i + 1 < len(shot_matches) else len(clean))],
+                )
+                for i, m in enumerate(shot_matches)
+            ]
+        )
+        for offset, block in blocks:
+            if _DARK_MAT_HEADING_RE.search(block):
+                for nm in re.finditer(r"(?<![A-Za-z0-9_.])note\s*\(", block):
+                    prefix = block[max(0, nm.start() - 16) : nm.start()]
+                    if re.search(r"\bfunction\s+$", prefix):
+                        continue
+                    args = _split_call_args(_extract_balanced_span(block, nm.end() - 1, "(", ")"))
+                    if len(args) <= 5 or (len(args) >= 6 and _DARK_INK_ARG_RE.match(args[5])):
+                        findings.append({
+                            "rule_id": "G10_dark_mat_low_contrast_note",
+                            "file": rel_name,
+                            "line": line_no(offset + nm.start()),
+                            "message": "深色底板（title(..., true)）下 note() 缺省深墨色导致低对比隐字；请传 '#fff3d8' 或 drawFittedStageNote(..., { darkMat: true })",
+                        })
+    by_rule: dict[str, int] = {}
+    for item in findings:
+        rid = item["rule_id"]
+        by_rule[rid] = by_rule.get(rid, 0) + 1
+    return {"count": len(findings), "by_rule": by_rule, "findings": findings}
+
+
 def interaction_source(project: Path, parser: Path | None = None) -> dict[str, Any]:
     """Collect source findings with the same parser used by the batch locator."""
     command = ["node", str(Path(__file__).with_name("locate_interaction_source.mjs")),
@@ -342,6 +502,7 @@ def preflight(project: Path, manifest_ref: Path | None = None,
     manifest_path = (project / manifest_ref).resolve() if manifest_ref else project / "asset_manifest.json"
     brief = _manifest_brief(manifest_path)
     naturalness = _naturalness_brief(project)
+    guardrail_lint = inspect_visual_guardrails(project)
     parser = None
     if scan_interactions and (project / "package.json").is_file():
         from shared_node_deps import dependency_fingerprint, shared_cache_root
@@ -360,6 +521,8 @@ def preflight(project: Path, manifest_ref: Path | None = None,
     debts: list[str] = []
     if interactions and interactions.get("findings"):
         debts.append("interaction_source_review_pending")
+    if guardrail_lint.get("count", 0) > 0:
+        debts.append("visual_guardrail_lint_hits")
     if brief["status"] == "missing":
         debts.append("asset_manifest_missing")
     if brief.get("human_scale_pending"):
@@ -389,6 +552,7 @@ def preflight(project: Path, manifest_ref: Path | None = None,
         ),
         "manifest": brief,
         "naturalness": naturalness,
+        "guardrail_lint": guardrail_lint,
         "interaction_source": interactions,
         "quality_debt": sorted(set(debts)),
         "required_next_checks": [

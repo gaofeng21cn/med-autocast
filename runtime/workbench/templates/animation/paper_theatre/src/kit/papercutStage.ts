@@ -1,5 +1,34 @@
 import type { ShotContext } from './types';
-import { phase } from './motion';
+import { landPose, phase, shotBreath, SPRING, springEase } from './motion.ts';
+
+function _contactShadow(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radiusX: number,
+  radiusY: number,
+  lift01: number,
+  opacity = 1,
+) {
+  if (lift01 <= 0.02 || opacity <= 0.02) return;
+  g.save();
+  try {
+    g.fillStyle = `rgba(38,32,20,${0.14 * lift01 * opacity})`;
+    g.beginPath();
+    g.ellipse(
+      x,
+      y,
+      Math.max(4, radiusX * (0.72 + lift01 * 0.22)),
+      Math.max(2, radiusY * (0.67 + lift01 * 0.33)),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    g.fill();
+  } finally {
+    g.restore();
+  }
+}
 
 const _ink = '#0a1917';
 const _teal = '#194d45';
@@ -1253,4 +1282,316 @@ export function drawAFrameStandee(
     size: 26,
     name: opts.name ?? label,
   });
+}
+
+export const PAPERCUT_FONT_STACK =
+  '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",sans-serif';
+
+/**
+ * Measure and auto-shrink single-line Canvas typography so clinical threshold strings
+ * and full grammatical shot headings never overflow card bounds or get chopped mid-word.
+ */
+export function fitCanvasFontSize(
+  g: Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'font' | 'measureText'>,
+  label: string,
+  startSize: number,
+  maxWidth: number,
+  opts: { minSize?: number; weight?: number; fontStack?: string } = {},
+): { size: number; width: number; fits: boolean } {
+  const minSize = opts.minSize ?? 18;
+  const weight = opts.weight ?? 760;
+  const stack = opts.fontStack ?? PAPERCUT_FONT_STACK;
+  const measure = (sz: number) => {
+    g.save();
+    g.font = `${weight} ${sz}px ${stack}`;
+    const width = g.measureText(label).width;
+    g.restore();
+    return width;
+  };
+  let sz = startSize;
+  let w = measure(sz);
+  if (w > maxWidth && w > 0) {
+    sz = Math.max(minSize, Math.floor((sz * maxWidth) / w));
+    w = measure(sz);
+    while (w > maxWidth && sz > minSize) {
+      sz -= 1;
+      w = measure(sz);
+    }
+  }
+  return { size: sz, width: w, fits: w <= maxWidth + 0.5 };
+}
+
+/**
+ * Centered top stage heading that preserves full grammatical titles (no 22-char mid-word slice)
+ * while fitting strictly within maxWidth=940 (x=170..1110, clear of top-left brand badge x<146, G11).
+ */
+export function drawFittedStageHeading(
+  c: ShotContext,
+  headingText: string,
+  opts: {
+    dark?: boolean;
+    x?: number;
+    y?: number;
+    maxWidth?: number;
+    minSize?: number;
+    lightColor?: string;
+    darkColor?: string;
+    owner?: string;
+  } = {},
+): { size: number; width: number; fits: boolean } {
+  const baseSz =
+    headingText.length > 24 ? 35 : headingText.length > 21 ? 38 : headingText.length > 18 ? 41 : 44;
+  const fitted = fitCanvasFontSize(c.stage.g, headingText, baseSz, opts.maxWidth ?? 940, {
+    minSize: opts.minSize ?? 26,
+    weight: 800,
+  });
+  if (!c.clean) {
+    const fg = opts.dark ? (opts.lightColor ?? '#fff3d8') : (opts.darkColor ?? '#163f3a');
+    c.stage.text(headingText, opts.x ?? 640, opts.y ?? 86, fitted.size, fg, {
+      weight: 800,
+      owner: opts.owner ?? 'heading',
+    });
+  }
+  return fitted;
+}
+
+/**
+ * Subtitle-safe stage note (y <= 520) with automatic warm-cream contrast (#fff3d8)
+ * when rendered over dark mats (G10).
+ */
+export function drawFittedStageNote(
+  c: ShotContext,
+  noteText: string,
+  x: number,
+  y: number,
+  opts: {
+    size?: number;
+    color?: string;
+    darkMat?: boolean;
+    maxWidth?: number;
+    minSize?: number;
+    maxY?: number;
+    weight?: number;
+    owner?: string;
+  } = {},
+): { size: number; width: number; safeY: number; color: string } {
+  const safeY = Math.min(y, opts.maxY ?? 520);
+  const weight = opts.weight ?? 760;
+  const resolvedColor = opts.color ?? (opts.darkMat ? '#fff3d8' : '#163f3a');
+  const fitted = fitCanvasFontSize(c.stage.g, noteText, opts.size ?? 33, opts.maxWidth ?? 1120, {
+    minSize: opts.minSize ?? 20,
+    weight,
+  });
+  if (!c.clean) {
+    c.stage.text(noteText, x, safeY, fitted.size, resolvedColor, {
+      weight,
+      owner: opts.owner ?? noteText,
+    });
+  }
+  return { size: fitted.size, width: fitted.width, safeY, color: resolvedColor };
+}
+
+/**
+ * Column-aware, measureText-fitted cardstock pill tag that never overflows its paper sheet
+ * or collides with left cutouts / right-side presenter rig (G12).
+ */
+export function drawFittedPillTag(
+  c: ShotContext,
+  label: string,
+  x: number,
+  y: number,
+  w: number,
+  opts: {
+    fill?: string;
+    fg?: string;
+    at?: number;
+    padX?: number;
+    minSize?: number;
+    height?: number;
+  } = {},
+): { width: number; safeX: number; safeY: number; fontSize: number } | null {
+  const at = opts.at ?? 0;
+  if (at > 0 && c.t < at) return null;
+  const maxCardW = x > 700 ? 576 : x < 560 ? 670 : 840;
+  const padX = opts.padX ?? 52;
+  const baseSz = label.length > 22 ? 23 : label.length > 16 ? 25 : label.length > 13 ? 28 : 30;
+  const fitted = fitCanvasFontSize(c.stage.g, label, baseSz, maxCardW - padX, {
+    minSize: opts.minSize ?? 17,
+    weight: 760,
+  });
+  const autoW = Math.min(maxCardW, Math.max(w, Math.ceil(fitted.width + padX)));
+  const safeX = Math.min(Math.max(x, autoW / 2 + 36), 1280 - autoW / 2 - 36);
+  const safeY = Math.min(y, 494);
+  const p = at > 0 ? springEase(Math.min(1, (c.t - at) * 2.2), 110, 18) : 1;
+  _contactShadow(c.stage.g, safeX, safeY + 33, autoW * 0.42, 8, 0.24);
+  c.stage.paper({
+    x: safeX,
+    y: safeY,
+    w: autoW * (0.94 + 0.06 * p),
+    h: opts.height ?? 62,
+    rotation: 0,
+    color: opts.fill ?? '#f7ebd2',
+    lift: 4,
+    seed: Math.round(safeX + safeY),
+  });
+  if (!c.clean) {
+    c.stage.text(label, safeX, safeY + 2, fitted.size, opts.fg ?? '#163f3a', {
+      weight: 760,
+      owner: label,
+    });
+  }
+  return { width: autoW, safeX, safeY, fontSize: fitted.size };
+}
+
+/**
+ * Column-aware, measureText-fitted checklist card with circular badge and spring settle (G12).
+ */
+export function drawFittedChecklistCard(
+  c: ShotContext,
+  badge: string,
+  label: string,
+  x: number,
+  y: number,
+  w: number,
+  opts: {
+    accent?: string;
+    fill?: string;
+    fg?: string;
+    at?: number;
+    badgeReserve?: number;
+    minSize?: number;
+  } = {},
+): { width: number; x: number; y: number; fontSize: number } | null {
+  const at = opts.at ?? 0;
+  if (at > 0 && c.t < at) return null;
+  const maxCardW = x > 700 ? 568 : 780;
+  const badgeReserve = opts.badgeReserve ?? 96;
+  const baseSz = label.length > 22 ? 22 : label.length > 16 ? 24 : label.length > 14 ? 26 : 28;
+  const fitted = fitCanvasFontSize(c.stage.g, label, baseSz, maxCardW - badgeReserve, {
+    minSize: opts.minSize ?? 17,
+    weight: 760,
+  });
+  const autoW = Math.min(maxCardW, Math.max(w, Math.ceil(fitted.width + badgeReserve)));
+  const safeX = Math.min(Math.max(x, autoW / 2 + 36), 1280 - autoW / 2 - 36);
+  const safeY = Math.min(y, 492);
+  const settled = landPose(
+    c.t,
+    at,
+    { x: safeX - 20, y: safeY - 14 },
+    { x: safeX, y: safeY },
+    { lift: 6, preset: SPRING.snappy },
+  );
+  const breath = shotBreath(c.t, c.beat, autoW, { ampY: 1.4, ampRot: 0.002 });
+  const cy = Math.min(settled.y + breath.dy, 494);
+  _contactShadow(c.stage.g, settled.x, cy + 35, autoW * 0.44, 9, 0.27);
+  c.stage.paper({
+    x: settled.x,
+    y: cy,
+    w: autoW,
+    h: 66,
+    rotation: breath.rotation,
+    color: opts.fill ?? '#f8ebd3',
+    lift: 4,
+    seed: Math.round(settled.x + cy),
+  });
+  circle(c, settled.x - autoW / 2 + 34, cy, 19, opts.accent ?? '#82b3a5', '#fff5de');
+  if (!c.clean) {
+    c.stage.text(badge, settled.x - autoW / 2 + 34, cy + 2, 20, '#fff7e2', {
+      weight: 800,
+      owner: badge + label,
+    });
+    c.stage.text(label, settled.x + 22, cy + 2, fitted.size, opts.fg ?? '#163f3a', {
+      weight: 760,
+      owner: label,
+    });
+  }
+  return { width: autoW, x: settled.x, y: cy, fontSize: fitted.size };
+}
+
+type BlendLayer = { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D };
+const _revealSurfaces = new Map<string, BlendLayer>();
+
+function _getRevealBlendSurface(
+  w: number,
+  h: number,
+  factory?: (w: number, h: number) => BlendLayer,
+): BlendLayer {
+  if (factory) return factory(w, h);
+  const key = `${w}:${h}`;
+  let entry = _revealSurfaces.get(key);
+  if (!entry) {
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      entry = { canvas, ctx: canvas.getContext('2d')! };
+    } else if (typeof OffscreenCanvas !== 'undefined') {
+      const canvas = new OffscreenCanvas(w, h);
+      entry = {
+        canvas: canvas as unknown as CanvasImageSource,
+        ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D,
+      };
+    } else {
+      throw Error('缺少可用 2D 混合画布上下文');
+    }
+    _revealSurfaces.set(key, entry);
+  }
+  return entry;
+}
+
+/**
+ * Aspect-ratio-matched 1:1 paired-pathology cross-dissolve supporting lossless WebP cutouts
+ * of differing pixel dimensions (e.g. 768x768 normal vs 860x860 pathology, G23).
+ */
+export function drawAspectMatchedReveal(
+  c: ShotContext,
+  a: string,
+  b: string,
+  x: number,
+  y: number,
+  w: number,
+  at: number,
+  opts: {
+    sec?: number;
+    maxH?: number;
+    maxBottom?: number;
+    maxAspectDiff?: number;
+    createSurface?: (w: number, h: number) => BlendLayer;
+  } = {},
+): { targetW: number; targetH: number; effW: number; h: number; q: number } {
+  const sec = opts.sec ?? 1.1;
+  const p = phase(c.t, at, at + sec);
+  const q = p * p * (3 - 2 * p);
+  const s = c.stage;
+  const im = s.images[a];
+  const other = s.images[b];
+  if (!im || !other) throw Error(`叠化素材缺失: ${a} vs ${b}`);
+  const ratioA = im.width / im.height;
+  const ratioB = other.width / other.height;
+  if (Math.abs(ratioA - ratioB) > (opts.maxAspectDiff ?? 0.05)) {
+    throw Error(`叠化外框宽高比不一致: ${a} vs ${b}`);
+  }
+  const targetW = Math.max(im.width, other.width);
+  const targetH = Math.max(im.height, other.height);
+  const maxH = opts.maxH ?? 324;
+  const rawH = (w * targetH) / targetW;
+  const effW = rawH > maxH ? (maxH * targetW) / targetH : w;
+  const h = (effW * targetH) / targetW;
+  const effY = Math.min(y, (opts.maxBottom ?? 454) - h / 2);
+  const g = s.g;
+  g.save();
+  g.translate(x - effW / 2, effY - h / 2);
+  const { canvas: layer, ctx: l } = _getRevealBlendSurface(targetW, targetH, opts.createSurface);
+  l.clearRect(0, 0, targetW, targetH);
+  l.globalCompositeOperation = 'source-over';
+  l.globalAlpha = 1 - q;
+  l.drawImage(im, 0, 0, targetW, targetH);
+  l.globalCompositeOperation = 'lighter';
+  l.globalAlpha = q;
+  l.drawImage(other, 0, 0, targetW, targetH);
+  s.shadow(2);
+  g.drawImage(layer, 0, 0, effW, h);
+  g.restore();
+  s.bounds({ x: x - effW / 2, y: effY - h / 2, w: effW, h, name: q < 0.5 ? a : b });
+  return { targetW, targetH, effW, h, q };
 }

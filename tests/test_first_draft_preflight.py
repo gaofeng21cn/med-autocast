@@ -385,6 +385,57 @@ export const shots = [
             self.assertIn("G23_pixel_strict_reveal_throw", rules)
             self.assertIn("G10_dark_mat_low_contrast_note", rules)
 
+    def test_preflight_catches_mismatched_reveal_aspect_ratios_before_render(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "src").mkdir()
+            Image.new("RGBA", (768, 768), (255, 255, 255, 0)).save(project / "ear_clear.png")
+            Image.new("RGBA", (1200, 800), (255, 255, 255, 0)).save(project / "eardrum_perf.png")
+            (project / "asset_manifest.json").write_text(
+                json.dumps({
+                    "schema": "medical_animation_assets/v1",
+                    "assets": [
+                        {
+                            "asset_id": "ear_clear",
+                            "path": "ear_clear.png",
+                            "visual_layer": "medical_diagram",
+                            "visual_meaning": "normal ear canal",
+                            "must_not_imply": "not patient photo",
+                            "medical": False,
+                            "source_type": "authored_graphic",
+                        },
+                        {
+                            "asset_id": "eardrum_perf",
+                            "path": "eardrum_perf.png",
+                            "visual_layer": "medical_diagram",
+                            "visual_meaning": "eardrum perforation",
+                            "must_not_imply": "not patient photo",
+                            "medical": False,
+                            "source_type": "authored_graphic",
+                        },
+                    ],
+                    "shots": [{"shot_id": "S01", "asset_ids": ["ear_clear", "eardrum_perf"]}],
+                }),
+                encoding="utf-8",
+            )
+            (project / "src/episodeshots.ts").write_text(
+                "export const shots = [{ id: 'S01', render(c: any) { reveal(c, 'ear_clear', 'eardrum_perf', 420, 310, 260, 0.4); } }];\n",
+                encoding="utf-8",
+            )
+            bad = preflight(project, scan_interactions=False)
+            self.assertIn("visual_guardrail_lint_hits", bad["quality_debt"])
+            self.assertIn("G23_reveal_aspect_ratio_mismatch", bad["guardrail_lint"]["by_rule"])
+
+            # Switching to side-by-side piece() or drawAdaptiveRevealOrCompare clears the finding
+            (project / "src/episodeshots.ts").write_text(
+                "export const shots = [{ id: 'S01', render(c: any) { drawAdaptiveRevealOrCompare(c, 'ear_clear', 'eardrum_perf', 490, 310, 260, 0.4); } }];\n",
+                encoding="utf-8",
+            )
+            good = preflight(project, scan_interactions=False)
+            self.assertNotIn("G23_reveal_aspect_ratio_mismatch", good["guardrail_lint"]["by_rule"])
+
 
 if __name__ == "__main__":
     unittest.main()

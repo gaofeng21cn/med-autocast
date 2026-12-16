@@ -399,11 +399,52 @@ def _split_call_args(call_expr: str) -> list[str]:
     return args
 
 
+def _load_manifest_asset_dimensions(project: Path) -> dict[str, tuple[int, int]]:
+    """Read header-only image dimensions for declared assets so reveal pairs are validated pre-render."""
+    manifest_path = project / "asset_manifest.json"
+    if not manifest_path.is_file():
+        return {}
+    try:
+        from PIL import Image
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return {}
+    dims: dict[str, tuple[int, int]] = {}
+    for item in manifest.get("assets") or []:
+        if not isinstance(item, dict):
+            continue
+        aid = item.get("asset_id")
+        rel = item.get("path")
+        if not isinstance(aid, str) or not isinstance(rel, str) or not rel.strip():
+            continue
+        cand = (project / rel).resolve()
+        if not cand.is_file():
+            continue
+        try:
+            with Image.open(cand) as im:
+                w, h = im.size
+                if w > 0 and h > 0:
+                    dims[aid] = (w, h)
+        except OSError:
+            continue
+    return dims
+
+
+def _unquote_ts_string(expr: str) -> str | None:
+    expr = expr.strip()
+    if len(expr) >= 2 and expr[0] in ("'", '"', "`") and expr[-1] == expr[0]:
+        body = expr[1:-1]
+        if "${" not in body:
+            return body
+    return None
+
+
 def inspect_visual_guardrails(project: Path) -> dict[str, Any]:
     """Fast static pre-render lint for recurring stage typography, contrast, and 1:1 reveal defects."""
     src_dir = project / "src"
     if not src_dir.is_dir():
         return {"count": 0, "by_rule": {}, "findings": []}
+    asset_dims = _load_manifest_asset_dimensions(project)
     findings: list[dict[str, Any]] = []
     for ts_path in sorted(src_dir.rglob("*.ts")):
         if "kit" in ts_path.parts:
@@ -450,6 +491,33 @@ def inspect_visual_guardrails(project: Path) -> dict[str, Any]:
                 "line": line_no(m.start()),
                 "message": "reveal() 使用严格像素相等校验会阻断同比例不同分辨率 1:1 剪纸对；请改用 drawAspectMatchedReveal",
             })
+        if asset_dims:
+            for rm in re.finditer(r"(?<![A-Za-z0-9_.])(reveal|drawAspectMatchedReveal)\s*\(", clean):
+                prefix = clean[max(0, rm.start() - 16) : rm.start()]
+                if re.search(r"\bfunction\s+$", prefix):
+                    continue
+                call_args = _split_call_args(_extract_balanced_span(clean, rm.end() - 1, "(", ")"))
+                if len(call_args) < 3:
+                    continue
+                aid_a = _unquote_ts_string(call_args[1])
+                aid_b = _unquote_ts_string(call_args[2])
+                if not aid_a or not aid_b or aid_a not in asset_dims or aid_b not in asset_dims:
+                    continue
+                opts_arg = call_args[7] if len(call_args) >= 8 else ""
+                if "side_by_side" in opts_arg:
+                    continue
+                wa, ha = asset_dims[aid_a]
+                wb, hb = asset_dims[aid_b]
+                if abs((wa / ha) - (wb / hb)) > 0.05:
+                    findings.append({
+                        "rule_id": "G23_reveal_aspect_ratio_mismatch",
+                        "file": rel_name,
+                        "line": line_no(rm.start()),
+                        "message": (
+                            f"叠化素材外框宽高比不一致（{aid_a} {wa}x{ha} vs {aid_b} {wb}x{hb}）将在渲染期报错；"
+                            "请改用左右并排 piece(...) 或 drawAdaptiveRevealOrCompare"
+                        ),
+                    })
         shot_matches = list(re.finditer(r"\bid\s*:\s*(['\"])S\d+\1", clean))
         blocks = (
             [(0, clean)]

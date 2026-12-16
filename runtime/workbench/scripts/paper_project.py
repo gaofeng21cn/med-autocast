@@ -846,14 +846,34 @@ def library(a):
     return library_run(a)
 
 
+def clamp_cue_micro_overlaps(cues_list: list[dict], max_overlap: float = 0.15) -> int:
+    """Clamp tiny ASR word-boundary jitter (0 < cur.end - next.start <= max_overlap) without masking real overlaps."""
+    if max_overlap <= 0 or len(cues_list) < 2:
+        return 0
+    clamped = 0
+    for idx in range(len(cues_list) - 1):
+        cur_start = float(cues_list[idx]["start"])
+        cur_end = float(cues_list[idx]["end"])
+        nxt_start = float(cues_list[idx + 1]["start"])
+        overlap = cur_end - nxt_start
+        if 0 < overlap <= max_overlap and nxt_start > cur_start:
+            cues_list[idx] = {**cues_list[idx], "end": round(nxt_start, 6)}
+            clamped += 1
+    return clamped
+
+
 def captions(a):
     p, c = get_project(a)
     score = read(p / c["score"])
-    cues = read(a.cues)
-    if isinstance(cues, dict):
-        if cues.get("voice_sha256") and cues["voice_sha256"] != sha(p / c["voice"]):
+    cues_doc = read(a.cues)
+    if isinstance(cues_doc, dict):
+        if cues_doc.get("voice_sha256") and cues_doc["voice_sha256"] != sha(p / c["voice"]):
             raise ValueError("字幕提案来自旧声音")
-        cues = cues["cues"]
+        cues = [dict(row) for row in cues_doc["cues"]]
+    else:
+        cues = [dict(row) for row in cues_doc]
+    max_overlap = float(getattr(a, "clamp_micro_overlap", 0.0) or 0.0)
+    clamped = clamp_cue_micro_overlaps(cues, max_overlap=max_overlap)
     previous = 0
     for row in cues:
         if not (previous <= row["start"] < row["end"] <= score["duration"] + 0.01):
@@ -861,16 +881,23 @@ def captions(a):
         previous = row["end"]
     score["cues"] = cues
     save(p / c["score"], score)
+    voice_digest = sha(p / c["voice"])
+    if getattr(a, "sync_captions_json", False):
+        save(p / "captions.json", {"voice_sha256": voice_digest, "cues": cues})
     save(
         p / "audio/timing-receipt.json",
         {
-            "voice_sha256": sha(p / c["voice"]),
+            "voice_sha256": voice_digest,
             "caption_status": "editorial_timing",
             "source": str(a.cues),
+            "clamped_micro_overlaps": clamped,
             "score_sha256": sha(p / c["score"]),
         },
     )
-    return {"cues": len(cues), "status": "timing_applied", "medical_review": "pending"}
+    res = {"cues": len(cues), "status": "timing_applied", "medical_review": "pending"}
+    if clamped:
+        res["clamped_micro_overlaps"] = clamped
+    return res
 
 
 def preview(a):
@@ -1686,9 +1713,22 @@ def prune(a):
 
 
 def seal(a):
-    """Seal a verified published episode: retire in-process caches and dehydrate recoverable duplicates."""
-    p, _c = get_project(a, auto_hydrate=False)
+    """Seal one or a batch of verified published episodes sharing one global asset index."""
     import project_lifecycle
+    extra = list(getattr(a, "batch_project", None) or [])
+    if extra:
+        targets = ([a.project] if getattr(a, "project", None) else []) + extra
+        for cand in targets:
+            resolved = cand.resolve() if cand.is_absolute() else (a.workspace / cand).resolve()
+            if read(resolved / "project.json").get("schema") != "paper_project/v1":
+                raise ValueError(f"不是已登记的纸剧场项目：{resolved}")
+        return project_lifecycle.seal_projects_batch(
+            targets,
+            a.workspace,
+            apply=getattr(a, "apply", False),
+            workers=int(getattr(a, "workers", 6) or 6),
+        )
+    p, _c = get_project(a, auto_hydrate=False)
     return project_lifecycle.seal_project(p, a.workspace, apply=getattr(a, "apply", False))
 
 
@@ -1748,6 +1788,10 @@ def main():
     s.add_argument("--force", action="store_true")
     s = sub.add_parser("captions")
     s.add_argument("--cues", type=Path, required=True)
+    s.add_argument("--clamp-micro-overlap", type=float, default=0.0,
+                   help="自动夹紧不超过指定秒数（如 0.15）的 ASR 词边界微重叠，真实重叠仍报错")
+    s.add_argument("--sync-captions-json", action="store_true",
+                   help="同步将校准后的字幕原子落盘至项目根目录 captions.json")
     s = sub.add_parser("assets")
     s.add_argument("--asset", type=Path)
     s.add_argument("--asset-id")
@@ -1794,10 +1838,13 @@ def main():
     s.add_argument("--output", type=Path)
     s = sub.add_parser("seal")
     s.add_argument("--apply", action="store_true", help="将已发布且字节一致的定稿单集转入封存态（清理过程数据、无损压缩混音/片段并脱水库素材副本）；默认只预览")
+    s.add_argument("--batch-project", type=Path, action="append",
+                   help="批量封存多个单集目录并共享一次全局资产哈希索引（比逐集子进程快约 19 倍）")
+    s.add_argument("--workers", type=int, default=6, help="批量封存并发工作线程数（默认 6）")
     sub.add_parser("hydrate")
     a = p.parse_args()
     a.workspace = a.workspace.resolve()
-    if not a.project and a.command != "library":
+    if not a.project and a.command != "library" and not (a.command == "seal" and getattr(a, "batch_project", None)):
         p.error("需要 --project")
     try:
         result = globals()[{"init": "initialize"}.get(a.command, a.command)](a)

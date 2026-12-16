@@ -1542,7 +1542,29 @@ function _getRevealBlendSurface(
 /**
  * Aspect-ratio-matched 1:1 paired-pathology cross-dissolve supporting lossless WebP cutouts
  * of differing pixel dimensions (e.g. 768x768 normal vs 860x860 pathology, G23).
+ * When `onMismatch: 'side_by_side'` (or `drawAdaptiveRevealOrCompare`) is used on pairs whose
+ * aspect ratios genuinely differ (e.g. square anatomy cutout vs wide otoscopic view), falls back
+ * cleanly to a balanced, aspect-preserving side-by-side comparison registering bounds for both.
  */
+export type AspectRevealOptions = {
+  sec?: number;
+  maxH?: number;
+  maxBottom?: number;
+  maxAspectDiff?: number;
+  onMismatch?: 'throw' | 'side_by_side';
+  sideGap?: number;
+  createSurface?: (w: number, h: number) => BlendLayer;
+};
+
+export type AspectRevealResult = {
+  mode: 'reveal' | 'side_by_side';
+  targetW: number;
+  targetH: number;
+  effW: number;
+  h: number;
+  q: number;
+};
+
 export function drawAspectMatchedReveal(
   c: ShotContext,
   a: string,
@@ -1551,14 +1573,8 @@ export function drawAspectMatchedReveal(
   y: number,
   w: number,
   at: number,
-  opts: {
-    sec?: number;
-    maxH?: number;
-    maxBottom?: number;
-    maxAspectDiff?: number;
-    createSurface?: (w: number, h: number) => BlendLayer;
-  } = {},
-): { targetW: number; targetH: number; effW: number; h: number; q: number } {
+  opts: AspectRevealOptions = {},
+): AspectRevealResult {
   const sec = opts.sec ?? 1.1;
   const p = phase(c.t, at, at + sec);
   const q = p * p * (3 - 2 * p);
@@ -1569,7 +1585,51 @@ export function drawAspectMatchedReveal(
   const ratioA = im.width / im.height;
   const ratioB = other.width / other.height;
   if (Math.abs(ratioA - ratioB) > (opts.maxAspectDiff ?? 0.05)) {
-    throw Error(`叠化外框宽高比不一致: ${a} vs ${b}`);
+    if ((opts.onMismatch ?? 'throw') !== 'side_by_side') {
+      throw Error(`叠化外框宽高比不一致: ${a} vs ${b}`);
+    }
+    const slotW = Math.max(140, Math.min(w * 0.78, 250));
+    const slotMaxH = Math.min(opts.maxH ?? 324, 248);
+    const scaleA = Math.min(slotW / im.width, slotMaxH / im.height);
+    const scaleB = Math.min(slotW / other.width, slotMaxH / other.height);
+    const wA = im.width * scaleA;
+    const hA = im.height * scaleA;
+    const wB = other.width * scaleB;
+    const hB = other.height * scaleB;
+    const gap = opts.sideGap ?? 26;
+    const totalW = wA + gap + wB;
+    const maxPairH = Math.max(hA, hB);
+    const safeCenterX = Math.min(Math.max(x, totalW / 2 + 36), 1280 - totalW / 2 - 36);
+    const effY = Math.min(y, (opts.maxBottom ?? 454) - maxPairH / 2);
+    const leftX = safeCenterX - totalW / 2 + wA / 2;
+    const rightX = safeCenterX + totalW / 2 - wB / 2;
+    const g = s.g;
+
+    g.save();
+    s.shadow(2);
+    g.globalAlpha = 1;
+    g.drawImage(im, leftX - wA / 2, effY - hA / 2, wA, hA);
+    const qScale = 0.94 + 0.06 * q;
+    g.globalAlpha = 0.35 + 0.65 * q;
+    g.drawImage(
+      other,
+      rightX - (wB * qScale) / 2,
+      effY - (hB * qScale) / 2,
+      wB * qScale,
+      hB * qScale,
+    );
+    g.restore();
+
+    s.bounds({ x: leftX - wA / 2, y: effY - hA / 2, w: wA, h: hA, name: a });
+    s.bounds({ x: rightX - wB / 2, y: effY - hB / 2, w: wB, h: hB, name: b });
+    return {
+      mode: 'side_by_side',
+      targetW: Math.round(totalW),
+      targetH: Math.round(maxPairH),
+      effW: totalW,
+      h: maxPairH,
+      q,
+    };
   }
   const targetW = Math.max(im.width, other.width);
   const targetH = Math.max(im.height, other.height);
@@ -1593,5 +1653,25 @@ export function drawAspectMatchedReveal(
   g.drawImage(layer, 0, 0, effW, h);
   g.restore();
   s.bounds({ x: x - effW / 2, y: effY - h / 2, w: effW, h, name: q < 0.5 ? a : b });
-  return { targetW, targetH, effW, h, q };
+  return { mode: 'reveal', targetW, targetH, effW, h, q };
+}
+
+/**
+ * Adaptive paired-pathology stage primitive: cross-dissolves aspect-matched cutouts and
+ * automatically switches to balanced side-by-side layout when asset aspect ratios differ.
+ */
+export function drawAdaptiveRevealOrCompare(
+  c: ShotContext,
+  a: string,
+  b: string,
+  x: number,
+  y: number,
+  w: number,
+  at: number,
+  opts: Omit<AspectRevealOptions, 'onMismatch'> = {},
+): AspectRevealResult {
+  return drawAspectMatchedReveal(c, a, b, x, y, w, at, {
+    ...opts,
+    onMismatch: 'side_by_side',
+  });
 }

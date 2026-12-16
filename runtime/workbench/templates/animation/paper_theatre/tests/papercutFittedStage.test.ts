@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  drawAdaptiveRevealOrCompare,
   drawAspectMatchedReveal,
   drawFittedChecklistCard,
   drawFittedPillTag,
@@ -144,6 +145,7 @@ test('drawAspectMatchedReveal blends 768x768 and 860x860 1:1 WebPs while rejecti
   const res = drawAspectMatchedReveal(ctx, 'brain_normal', 'brain_aneurysm', 390, 300, 310, 0.8, {
     createSurface,
   });
+  assert.equal(res.mode, 'reveal');
   assert.equal(res.targetW, 860);
   assert.equal(res.targetH, 860);
   assert.equal(bounds.length, 1);
@@ -156,4 +158,25 @@ test('drawAspectMatchedReveal blends 768x768 and 860x860 1:1 WebPs while rejecti
       }),
     /叠化外框宽高比不一致/,
   );
+});
+
+test('drawAdaptiveRevealOrCompare lays out mismatched aspect-ratio pairs side by side without stretching', () => {
+  const { ctx, bounds, drawnImages } = createMockContext({
+    t: 1.4,
+    images: {
+      ear_clear: { width: 768, height: 768 },
+      eardrum_perf: { width: 1200, height: 800 },
+    },
+  });
+
+  const res = drawAdaptiveRevealOrCompare(ctx, 'ear_clear', 'eardrum_perf', 490, 340, 300, 0.5);
+  assert.equal(res.mode, 'side_by_side');
+  assert.equal(bounds.length, 2, 'must register stage bounds for both side-by-side assets');
+  assert.equal(bounds[0].name, 'ear_clear');
+  assert.equal(bounds[1].name, 'eardrum_perf');
+  assert.ok(Math.abs(bounds[0].w / bounds[0].h - 1.0) < 1e-6, 'ear_clear aspect preserved');
+  assert.ok(Math.abs(bounds[1].w / bounds[1].h - 1.5) < 1e-6, 'eardrum_perf aspect preserved');
+  assert.ok(bounds[0].x + bounds[0].w < bounds[1].x, 'side-by-side assets must not overlap');
+  assert.ok(bounds[0].y + bounds[0].h <= 454.5 && bounds[1].y + bounds[1].h <= 454.5);
+  assert.equal(drawnImages.length, 2);
 });

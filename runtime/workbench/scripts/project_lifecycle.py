@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import ctypes
 import hashlib
 import json
@@ -20,6 +21,8 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -221,6 +224,36 @@ def _collect_external_qa_refs(workspace: Path) -> set[Path]:
     return cited
 
 
+_SEAL_THREAD_LOCKS_GUARD = threading.Lock()
+_SEAL_THREAD_LOCKS: dict[str, threading.Lock] = {}
+
+
+@contextlib.contextmanager
+def _project_seal_lock(project: Path):
+    """Serialize concurrent in-process threads and separate OS processes targeting the same episode."""
+    key = str(project.resolve())
+    with _SEAL_THREAD_LOCKS_GUARD:
+        tlock = _SEAL_THREAD_LOCKS.setdefault(key, threading.Lock())
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"med-autocast-seal-{digest}.lock"
+    with tlock:
+        fh = lock_path.open("a+", encoding="utf-8")
+        try:
+            try:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            except (ImportError, OSError):
+                pass
+            yield
+        finally:
+            try:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except (ImportError, OSError):
+                pass
+            fh.close()
+
+
 def seal_project(
     project: Path,
     workspace: Path,
@@ -235,6 +268,27 @@ def seal_project(
     workspace = workspace.resolve()
     if not project.is_relative_to(workspace):
         raise ValueError("Project must reside inside workspace")
+    lock_ctx = _project_seal_lock(project) if apply else contextlib.nullcontext()
+    with lock_ctx:
+        return _seal_project_locked(
+            project,
+            workspace,
+            global_index=global_index,
+            wb_config=wb_config,
+            external_refs=external_refs,
+            apply=apply,
+        )
+
+
+def _seal_project_locked(
+    project: Path,
+    workspace: Path,
+    *,
+    global_index: dict[str, str] | None = None,
+    wb_config: dict | None = None,
+    external_refs: set[Path] | None = None,
+    apply: bool = False,
+) -> dict:
 
     import delivery_layout as dl
     import plan_workspace_retention as retention
@@ -360,13 +414,15 @@ def seal_project(
                         "allocated_bytes": st.st_blocks * 512,
                     })
 
-    # Current rendered MP4 identical to publish/video.mp4 -> dehydrate into storage-hydration.json
+    # Current rendered MP4 identical to publish/video.mp4 -> dehydrate into storage-hydration.json;
+    # older superseded out/review-*.mp4 renders are pruned strictly after hydration manifest persistence.
     plan_mp4_dehydrate = []
+    plan_superseded_mp4 = []
+    cur_mp4: Path | None = None
     cur_mp4_raw = cur_data.get("path")
     if cur_mp4_raw:
         cur_mp4 = Path(cur_mp4_raw)
-        if not cur_mp4.is_absolute():
-            cur_mp4 = (project / cur_mp4).resolve()
+        cur_mp4 = cur_mp4.resolve() if cur_mp4.is_absolute() else (project / cur_mp4).resolve()
         if cur_mp4.is_file() and not cur_mp4.is_symlink() and cur_mp4.is_relative_to(project):
             if sha256_file(cur_mp4) == pub_sha:
                 st = cur_mp4.lstat()
@@ -377,6 +433,24 @@ def seal_project(
                     "sha256": pub_sha,
                     "size": st.st_size,
                     "allocated_bytes": st.st_blocks * 512,
+                })
+    out_dir = project / "out"
+    if cur_mp4 is not None and out_dir.is_dir():
+        for old_mp4 in sorted(out_dir.glob("review-*.mp4")):
+            if old_mp4.is_symlink() or not old_mp4.is_file():
+                continue
+            if old_mp4.resolve() == cur_mp4:
+                continue
+            st_old = old_mp4.lstat()
+            plan_superseded_mp4.append({
+                "path": str(old_mp4),
+                "allocated_bytes": st_old.st_blocks * 512,
+            })
+            old_receipt = old_mp4.with_suffix(".receipt.json")
+            if old_receipt.is_file() and not old_receipt.is_symlink():
+                plan_superseded_mp4.append({
+                    "path": str(old_receipt),
+                    "allocated_bytes": old_receipt.lstat().st_blocks * 512,
                 })
 
     summary = {
@@ -390,6 +464,8 @@ def seal_project(
         "assets_dehydrated_bytes": sum(x["allocated_bytes"] for x in plan_asset_dehydrate),
         "mp4_dehydrated_files": len(plan_mp4_dehydrate),
         "mp4_dehydrated_bytes": sum(x["allocated_bytes"] for x in plan_mp4_dehydrate),
+        "superseded_mp4_pruned_files": len(plan_superseded_mp4),
+        "superseded_mp4_pruned_bytes": sum(x["allocated_bytes"] for x in plan_superseded_mp4),
     }
 
     if not apply:
@@ -447,13 +523,13 @@ def seal_project(
             "entries": sorted(hydration_by_rel.values(), key=lambda e: e["rel_path"]),
         })
 
-    # 3. Now safely unlink replaced WAVs, dehydrated clones, mix-history, and heavy qa screenshots
+    # 3. Now safely unlink replaced WAVs, dehydrated clones, superseded renders, mix-history, and heavy qa screenshots
     for row in plan_audio_flac:
         Path(row["source"]).unlink(missing_ok=True)
-    for item in plan_asset_dehydrate + plan_mp4_dehydrate:
+    for item in plan_asset_dehydrate + plan_mp4_dehydrate + plan_superseded_mp4:
         Path(item["path"]).unlink(missing_ok=True)
     for mh in plan_mix_history:
-        shutil.rmtree(Path(mh["path"]))
+        shutil.rmtree(Path(mh["path"]), ignore_errors=True)
     for qf in plan_qa_prune:
         Path(qf["path"]).unlink(missing_ok=True)
 
@@ -474,6 +550,7 @@ def seal_project(
         + audio_bytes_saved
         + summary["assets_dehydrated_bytes"]
         + summary["mp4_dehydrated_bytes"]
+        + summary["superseded_mp4_pruned_bytes"]
     )
     return {"status": "sealed", "project": str(project), "series_id": sid, "episode_id": eid, "summary": summary}
 
@@ -874,21 +951,31 @@ def verify_delivery_rollback(
     }
 
 
-def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6) -> dict:
-    """Seal all eligible published active episodes across the workspace."""
+def seal_projects_batch(
+    projects: list[Path],
+    workspace: Path,
+    *,
+    apply: bool = False,
+    workers: int = 6,
+    wb_config: dict | None = None,
+) -> dict:
+    """Seal an explicit deduplicated batch of episodes sharing one precomputed asset index (O(M + N))."""
     workspace = workspace.resolve()
     import plan_workspace_retention as retention
 
     if apply:
         retention.assert_idle(workspace)
-    wb_config = yaml.safe_load((workspace / "workbench.yaml").read_text(encoding="utf-8")) or {}
-    active = _active_map(workspace, wb_config)
-    global_index = build_global_asset_index(workspace)
-    external_refs = _collect_external_qa_refs(workspace)
+    if wb_config is None:
+        wb_config = yaml.safe_load((workspace / "workbench.yaml").read_text(encoding="utf-8")) or {}
+    unique_projects = list(dict.fromkeys(
+        (p.resolve() if p.is_absolute() else (workspace / p).resolve())
+        for p in projects
+    ))
+    global_index = build_global_asset_index(workspace) if unique_projects else {}
+    external_refs = _collect_external_qa_refs(workspace) if unique_projects else set()
 
-    projects = sorted(active.keys())
     results = []
-    if apply and len(projects) > 4:
+    if apply and len(unique_projects) > 1 and workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futs = {
                 pool.submit(
@@ -900,14 +987,14 @@ def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6
                     external_refs=external_refs,
                     apply=True,
                 ): proj
-                for proj in projects
+                for proj in unique_projects
             }
             for idx, fut in enumerate(as_completed(futs), 1):
                 results.append(fut.result())
                 if idx % 50 == 0:
-                    print(json.dumps({"sealed_progress": idx, "total": len(projects)}), flush=True)
+                    print(json.dumps({"sealed_progress": idx, "total": len(unique_projects)}), flush=True)
     else:
-        for proj in projects:
+        for proj in unique_projects:
             results.append(
                 seal_project(
                     proj,
@@ -919,10 +1006,11 @@ def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6
                 )
             )
 
+    results.sort(key=lambda r: r.get("project", ""))
     sealed_rows = [r for r in results if r["status"] in {"sealed", "planned"}]
     skipped_rows = [r for r in results if r["status"] not in {"sealed", "planned"}]
     totals = {
-        "episodes_total": len(projects),
+        "episodes_total": len(unique_projects),
         "episodes_eligible": len(sealed_rows),
         "episodes_skipped": len(skipped_rows),
         "skipped_details": skipped_rows,
@@ -936,6 +1024,8 @@ def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6
         "assets_dehydrated_bytes": sum(r["summary"]["assets_dehydrated_bytes"] for r in sealed_rows),
         "mp4_dehydrated_files": sum(r["summary"]["mp4_dehydrated_files"] for r in sealed_rows),
         "mp4_dehydrated_bytes": sum(r["summary"]["mp4_dehydrated_bytes"] for r in sealed_rows),
+        "superseded_mp4_pruned_files": sum(r["summary"].get("superseded_mp4_pruned_files", 0) for r in sealed_rows),
+        "superseded_mp4_pruned_bytes": sum(r["summary"].get("superseded_mp4_pruned_bytes", 0) for r in sealed_rows),
         "total_logical_bytes_reduced": sum(r["summary"].get("total_logical_bytes_reduced", 0) for r in sealed_rows),
     }
     return {
@@ -944,7 +1034,23 @@ def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6
         "mode": "apply" if apply else "dry_run",
         "workspace": str(workspace),
         "totals": totals,
+        "results": results,
     }
+
+
+def seal_all_published(workspace: Path, *, apply: bool = False, workers: int = 6) -> dict:
+    """Seal all eligible published active episodes across the workspace."""
+    workspace = workspace.resolve()
+    wb_config = yaml.safe_load((workspace / "workbench.yaml").read_text(encoding="utf-8")) or {}
+    active = _active_map(workspace, wb_config)
+    batch = seal_projects_batch(
+        sorted(active.keys()),
+        workspace,
+        apply=apply,
+        workers=workers,
+        wb_config=wb_config,
+    )
+    return {k: v for k, v in batch.items() if k != "results"}
 
 
 def storage_report(workspace: Path) -> dict:
@@ -1236,12 +1342,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    for cmd in ("seal", "hydrate"):
-        p = sub.add_parser(cmd)
-        p.add_argument("--workspace", type=Path, required=True)
-        p.add_argument("--project", type=Path, required=True)
-        if cmd == "seal":
-            p.add_argument("--apply", action="store_true")
+    p = sub.add_parser("seal")
+    p.add_argument("--workspace", type=Path, required=True)
+    p.add_argument("--project", type=Path, action="append", required=True,
+                   help="One or more episode project directories (shares global asset index when repeated)")
+    p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--output", type=Path)
+
+    p = sub.add_parser("hydrate")
+    p.add_argument("--workspace", type=Path, required=True)
+    p.add_argument("--project", type=Path, required=True)
 
     p = sub.add_parser("seal-all")
     p.add_argument("--workspace", type=Path, required=True)
@@ -1306,7 +1417,10 @@ def main() -> int:
     args = parser.parse_args()
     ws = args.workspace.resolve()
     if args.command == "seal":
-        res = seal_project(args.project, ws, apply=args.apply)
+        if len(args.project) == 1:
+            res = seal_project(args.project[0], ws, apply=args.apply)
+        else:
+            res = seal_projects_batch(args.project, ws, apply=args.apply, workers=args.workers)
     elif args.command == "hydrate":
         res = hydrate_project(args.project, ws)
     elif args.command == "seal-all":

@@ -178,6 +178,93 @@ class ProjectLifecycleRegressionTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["status"], "verified")
         self.assertEqual((restore / "publish/video.mp4").read_bytes(), b"archived-video")
 
+    def test_seal_projects_batch_shares_global_index_prunes_superseded_mp4_and_serializes_contention(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest import mock
+
+        (self.ws / "assets/entries").mkdir(parents=True, exist_ok=True)
+        shared_asset = self.ws / "assets/entries/ear_clear.webp"
+        shared_asset.write_bytes(b"shared-lossless-webp-bytes")
+
+        (self.ws / "workbench.yaml").write_text(
+            "delivery_policy:\n  archive_keep_latest: 1\n"
+            "series:\n  s:\n    publish_root: publish/s\n    delivery:\n      display_name: 测试系列\n"
+            "      episode_dirs:\n        e1: 01_第一集\n        e2: 02_第二集\n"
+            "    episodes:\n"
+            "      e1:\n        project: productions/s/e1/v1\n"
+            "      e2:\n        project: productions/s/e2/v1\n",
+            encoding="utf-8",
+        )
+
+        projs: list[Path] = []
+        for eid in ("e1", "e2"):
+            proj = self.ws / f"productions/s/{eid}/v1"
+            (proj / "assets").mkdir(parents=True, exist_ok=True)
+            (proj / "out").mkdir(parents=True, exist_ok=True)
+            (proj / "project.json").write_text(json.dumps({"schema": "paper_project/v1", "id": eid}) + "\n", encoding="utf-8")
+            (proj / "assets/ear_clear.webp").write_bytes(b"shared-lossless-webp-bytes")
+
+            old_mp4 = proj / "out/review-20261216T154300-old.mp4"
+            old_mp4.write_bytes(b"superseded-render-" + eid.encode("utf-8"))
+            old_mp4.with_suffix(".receipt.json").write_text('{"status":"rendered"}\n', encoding="utf-8")
+
+            cur_bytes = b"final-published-mp4-" + eid.encode("utf-8")
+            cur_mp4 = proj / "out/review-20261216T161500-final.mp4"
+            cur_mp4.write_bytes(cur_bytes)
+            cur_sha = pl.sha256_file(cur_mp4)
+            (proj / "out/current.json").write_text(
+                json.dumps({"status": "rendered", "path": str(cur_mp4), "sha256": cur_sha}) + "\n",
+                encoding="utf-8",
+            )
+
+            loc = delivery_layout.locations(self.ws, "s", eid)
+            loc["user"].mkdir(parents=True, exist_ok=True)
+            loc["record"].mkdir(parents=True, exist_ok=True)
+            (loc["user"] / "video.mp4").write_bytes(cur_bytes)
+            (loc["record"] / "manifest.json").write_text(
+                json.dumps({"schema": "paper_review_delivery/v1", "sha256": cur_sha}) + "\n",
+                encoding="utf-8",
+            )
+            projs.append(proj)
+
+        orig_build = pl.build_global_asset_index
+        index_calls = 0
+
+        def counted_build(ws: Path) -> dict[str, str]:
+            nonlocal index_calls
+            index_calls += 1
+            return orig_build(ws)
+
+        with mock.patch.object(pl, "build_global_asset_index", side_effect=counted_build):
+            batch_res = pl.seal_projects_batch(
+                [projs[0], projs[1], projs[0]],
+                self.ws,
+                apply=True,
+                workers=4,
+            )
+
+        self.assertEqual(index_calls, 1, "seal_projects_batch must build global asset index exactly once")
+        self.assertEqual(batch_res["totals"]["episodes_total"], 2)
+        self.assertEqual(batch_res["totals"]["episodes_eligible"], 2)
+        self.assertEqual(batch_res["totals"]["superseded_mp4_pruned_files"], 4)
+
+        for proj in projs:
+            self.assertTrue((proj / "storage-hydration.json").is_file())
+            self.assertEqual(list((proj / "out").glob("review-*.mp4")), [], "no residual out/review-*.mp4 after seal")
+            self.assertFalse((proj / "assets/ear_clear.webp").exists())
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            contended = list(pool.map(lambda _: pl.seal_project(projs[0], self.ws, apply=True), range(4)))
+        self.assertTrue(all(r["status"] == "sealed" for r in contended))
+
+        hyd = pl.hydrate_project(projs[0], self.ws)
+        self.assertEqual(hyd["status"], "hydrated")
+        self.assertEqual((projs[0] / "assets/ear_clear.webp").read_bytes(), b"shared-lossless-webp-bytes")
+        self.assertEqual(
+            (projs[0] / "out/review-20261216T161500-final.mp4").read_bytes(),
+            b"final-published-mp4-e1",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -84,8 +84,16 @@ def prepare_names(workspace, series):
     return {'status': 'names_registered', 'publish_root': str(target)}
 
 
+import functools
+
+
+@functools.lru_cache(maxsize=8192)
+def _fast_realpath(p: str) -> str:
+    return os.path.realpath(p)
+
+
 def href(path, base):
-    return quote(os.path.relpath(path, base).replace(os.sep, '/'), safe='/._-')
+    return quote(os.path.relpath(_fast_realpath(str(path)), _fast_realpath(str(base))).replace(os.sep, '/'), safe='/._-')
 
 
 STYLE = '''body{margin:0;background:#f7f4ed;color:#263a35;font:16px/1.65 system-ui,-apple-system,sans-serif}main{max-width:1180px;margin:auto;padding:36px 24px 70px}h1{font-size:32px;margin:16px 0 4px}h2{font-size:23px}a{color:#245d50;text-underline-offset:3px}button{font:inherit;color:#245d50;background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}nav{display:flex;gap:20px;flex-wrap:wrap}input{box-sizing:border-box;width:100%;padding:13px 16px;font:inherit;border:1px solid #d7d1c5;border-radius:8px;margin:22px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}.card{padding:22px;background:#fffdf7;border:1px solid #e2dccc;border-radius:12px}.card h2{margin:0 0 10px}.muted{color:#69746d;font-size:14px}.actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}.episode{padding:10px 0;border-bottom:1px solid #eee7dc}.poster{width:100%;aspect-ratio:16/9;object-fit:contain;background:#ede8dd;border-radius:6px}video{width:100%;background:#1b2422;border-radius:6px}.hidden{display:none!important}details{margin-top:16px}summary{cursor:pointer}footer{margin-top:32px;color:#69746d;font-size:14px}'''
@@ -294,7 +302,7 @@ def check(workspace):
         for name in ('README.md','观看入口.html','全季发布文案.md'):
             if not (season['root']/name).is_file():errors.append({'series':season['id'],'missing':name})
         for episode in season['episodes']:
-            pointer=locations(workspace,season['id'],episode['id'])['pointer']
+            pointer=locations(workspace,season['id'],episode['id'],config=config)['pointer']
             if pointer.is_file():
                 selected=Path(json.loads(pointer.read_text())['current'])
                 selected=selected if selected.is_absolute() else workspace/selected

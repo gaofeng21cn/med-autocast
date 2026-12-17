@@ -102,6 +102,38 @@ def build_global_asset_index(workspace: Path) -> dict[str, str]:
     return index
 
 
+def _workspace_allowed_roots(workspace: Path) -> tuple[Path, ...]:
+    roots = [workspace.resolve()]
+    for sub in ("publish", "archive/deliveries", "archive"):
+        cand = workspace / sub
+        if cand.exists():
+            rc = cand.resolve()
+            if rc not in roots:
+                roots.append(rc)
+    return tuple(roots)
+
+
+def _workspace_logical_rel(path: Path, workspace: Path) -> str:
+    workspace = workspace.resolve()
+    try:
+        return str(path.relative_to(workspace))
+    except ValueError:
+        pass
+    rp = path.resolve()
+    try:
+        return str(rp.relative_to(workspace))
+    except ValueError:
+        pass
+    for sub in ("publish", "archive/deliveries", "archive"):
+        cand = workspace / sub
+        if cand.exists():
+            rc = cand.resolve()
+            if rp.is_relative_to(rc):
+                tail = rp.relative_to(rc)
+                return str(Path(sub) / tail) if str(tail) != "." else sub
+    raise ValueError(f"{path} is outside workspace {workspace} and its linked vault roots")
+
+
 def hydrate_project(project: Path, workspace: Path) -> dict:
     """Transparently restore a sealed project back to working state with exact SHA-256 checks."""
     project = project.resolve()
@@ -128,7 +160,7 @@ def hydrate_project(project: Path, workspace: Path) -> dict:
             if target.is_file() and sha256_file(target) == expected_sha:
                 continue
             source = (workspace / entry["source_rel"]).resolve()
-            if not source.is_relative_to(workspace) or not source.is_file():
+            if not any(source.is_relative_to(r) for r in _workspace_allowed_roots(workspace)) or not source.is_file():
                 raise FileNotFoundError(f"Missing authoritative hydration source: {entry['source_rel']}")
             if sha256_file(source) != expected_sha:
                 raise RuntimeError(f"Authoritative hydration source hash changed: {entry['source_rel']}")
@@ -429,7 +461,7 @@ def _seal_project_locked(
                 plan_mp4_dehydrate.append({
                     "path": str(cur_mp4),
                     "rel_path": str(cur_mp4.relative_to(project)),
-                    "source_rel": str(pub_video.relative_to(workspace)),
+                    "source_rel": _workspace_logical_rel(pub_video, workspace),
                     "sha256": pub_sha,
                     "size": st.st_size,
                     "allocated_bytes": st.st_blocks * 512,
@@ -518,7 +550,7 @@ def _seal_project_locked(
             "sealed_at": stamp(),
             "series_id": sid,
             "episode_id": eid,
-            "published_video_rel": str(pub_video.relative_to(workspace)),
+            "published_video_rel": _workspace_logical_rel(pub_video, workspace),
             "published_video_sha256": pub_sha,
             "entries": sorted(hydration_by_rel.values(), key=lambda e: e["rel_path"]),
         })
@@ -754,7 +786,7 @@ def prune_archived_deliveries(workspace: Path, *, keep_latest: int = 1, apply: b
                     if is_pinned:
                         kept += 1
                         pinned_preserved.append({
-                            "relative_path": str(snap_dir.relative_to(workspace)),
+                            "relative_path": _workspace_logical_rel(snap_dir, workspace),
                             "reason": pin_reason,
                         })
                     else:
@@ -768,7 +800,7 @@ def prune_archived_deliveries(workspace: Path, *, keep_latest: int = 1, apply: b
                     fc, al = dir_stats(st_dir)
                     to_remove.append({
                         "path": str(st_dir),
-                        "relative_path": str(st_dir.relative_to(workspace)),
+                        "relative_path": _workspace_logical_rel(st_dir, workspace),
                         "files": fc,
                         "allocated_bytes": al,
                     })
@@ -823,7 +855,7 @@ def pin_delivery_snapshot(
         "pinned_at": stamp(),
         "reason": reason,
         "release_tag": release_tag,
-        "snapshot": str(snap.relative_to(workspace)),
+        "snapshot": _workspace_logical_rel(snap, workspace),
         "video_sha256": sha256_file(video) if video.is_file() else None,
     }
     write_json(snap / ".pinned.json", marker)

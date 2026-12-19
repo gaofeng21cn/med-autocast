@@ -874,3 +874,49 @@ class ProjectTests(unittest.TestCase):
         )
         rep = zsg.audit_srt_zero_split(srt_bilingual, protected_terms=["耳石症", "半规管"])
         self.assertTrue(rep["ok"], f"Expected bilingual two-tier SRT to pass: {rep}")
+
+    def test_first_person_polyglot_host_guard_blocks_external_recording_cliches(self):
+        import narration_text_guard as ntg
+
+        bad_beats = [
+            {
+                "id": "B01",
+                "segments": [
+                    {
+                        "id": "s1",
+                        "lang": "zh",
+                        "text": "国际指南给出了标准英文问诊示范，先听英语原声怎么问：",
+                        "cues": ["请听英文原声问诊示范："],
+                    },
+                    {
+                        "id": "s2",
+                        "lang": "en",
+                        "text": "Does the spinning start only when you roll over in bed?",
+                    },
+                ],
+            }
+        ]
+        bad_rep = ntg.validate_narration_beats(bad_beats, language="zh-en")
+        codes = [e["code"] for e in bad_rep["errors"]]
+        self.assertIn("external_recording_framing", codes)
+
+        good_beats = [
+            {
+                "id": "B01",
+                "segments": [
+                    {
+                        "id": "s1",
+                        "lang": "zh",
+                        "text": "在英文临床问诊里，这句话可以直接这样问：",
+                        "cues": ["在英文临床问诊里，直接这样问："],
+                    },
+                    {
+                        "id": "s2",
+                        "lang": "en",
+                        "text": "Does the spinning start only when you roll over in bed?",
+                    },
+                ],
+            }
+        ]
+        good_rep = ntg.validate_narration_beats(good_beats, language="zh-en")
+        self.assertEqual(good_rep["errors"], [])

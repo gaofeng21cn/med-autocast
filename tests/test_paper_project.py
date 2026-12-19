@@ -920,3 +920,49 @@ class ProjectTests(unittest.TestCase):
         ]
         good_rep = ntg.validate_narration_beats(good_beats, language="zh-en")
         self.assertEqual(good_rep["errors"], [])
+
+    def test_platform_moderation_and_video_ocr_compliance_gate(self):
+        import narration_text_guard as ntg
+
+        bad_beats = [
+            {
+                "id": "B01",
+                "title": "终结清醒锯腿的救命神药",
+                "text": "早在十九世纪初，一氧化二氮与乙醚在街头杂耍派对沦为娱乐玩具，吸一袋笑气就能忘却牙痛。",
+                "tts_text": "早在十九世纪初，一氧化二氮与乙醚在街头杂耍派对沦为娱乐玩具，吸一袋笑气就能忘却牙痛。",
+            }
+        ]
+        bad_rep = ntg.validate_narration_beats(bad_beats, language="zh")
+        codes = {e["code"] for e in bad_rep["errors"]}
+        self.assertIn("xhs_recreational_inhalant_term", codes)
+        self.assertIn("xhs_controlled_substance_recreational_framing", codes)
+        self.assertIn("xhs_medical_superlative_claim", codes)
+        self.assertIn("xhs_graphic_gore_phrasing", codes)
+
+        compliant_beats = [
+            {
+                "id": "B01",
+                "title": "临床规范镇痛与科普辟谣",
+                "text": "理疗仪并不是包治百病的工具，术后也切勿轻信所谓祖传秘方，规范随访才能稳住康复节奏。",
+                "tts_text": "理疗仪并不是包治百病的工具，术后也切勿轻信所谓祖传秘方，规范随访才能稳住康复节奏。",
+            }
+        ]
+        ok_rep = ntg.validate_narration_beats(compliant_beats, language="zh")
+        self.assertEqual(ok_rep["errors"], [], f"Expected compliant clinical debunking beats to pass: {ok_rep}")
+
+        pub = self.root / "pub_check"
+        proj = self.root / "proj_check"
+        pub.mkdir()
+        (proj / "src").mkdir(parents=True)
+        (pub / "小红书文案.txt").write_text("科普标题\n正文规范说明\n", encoding="utf-8")
+        (proj / "src/episodeshots.ts").write_text(
+            'export const S07 = { title: "沉睡四十年的救命神药：乡村乙醚狂欢夜", detail: "撞破小腿血流如注" };\n',
+            encoding="utf-8",
+        )
+        deliv_rep = ntg.audit_delivery_compliance(publish_dir=pub, project_dir=proj)
+        self.assertFalse(deliv_rep["ok"])
+        self.assertGreaterEqual(deliv_rep["violation_count"], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

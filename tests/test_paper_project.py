@@ -596,7 +596,8 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(rn.voxcpm_text("<重影|CHONG2 YING3>"), "{chong2}{ying3}")
         self.assertEqual(rn.voxcpm_text("<分泌|FEN1 MI4>、<钼靶|MU4 BA3>、<视网膜|SHI4 WANG3 MO2>"),
                          "{fen1}{mi4}、{mu4}{ba3}、{shi4}{wang3}{mo2}")
-        self.assertEqual(rn.voxcpm_text("<hello|HH AH0 L OW1>"), "{HH AH0 L OW1}")
+        with self.assertRaisesRegex(ValueError, "不支持英文 CMU 音素"):
+            rn.voxcpm_text("<hello|HH AH0 L OW1>")
         self.assertEqual(rn.voxcpm_text("<5mg|WU3 HAO2 KE4>"), "{wu3}{hao2}{ke4}")
         self.assertEqual(rn.tts_text({"id": "B01", "text": "剂量5mg。", "tts_text": "剂量<5mg|WU3 HAO2 KE4>。"}),
                          "剂量<5mg|WU3 HAO2 KE4>。")
@@ -798,3 +799,78 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(wb.read_text(encoding="utf-8"), initial_yaml)
         self.assertEqual(pp.read(proj / "project.json")["style_id"], "papercut_theatre")
         self.assertEqual(pp.read(proj / "score.json")["style"]["styleId"], "papercut_theatre")
+
+    def test_cross_lingual_cjk_prompt_text_guard_and_bilingual_srt(self):
+        import zero_split_guard as zsg
+
+        root = self.root
+        runtime = root / "tts"
+        model = root / "models"
+        model.mkdir()
+        (model / "config.json").write_text("config")
+        reference = root / "reference.wav"
+        reference.write_bytes(b"voice")
+        python = runtime / ".venv/bin/python"
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        author = {
+            "voice": {
+                "reference_audio": str(reference),
+                "prompt_text": "我们真正需要关注的，是它有没有影响激素水平。",
+                "prompt_wav_path": str(reference),
+                "direction": "Warm female doctor explainer voice.",
+                "language": "zh",
+            }
+        }
+        spec = {
+            "definition": "voxcpm_2",
+            "root": str(runtime),
+            "model_root": str(model),
+            "python": str(python),
+            "device": "cpu",
+        }
+        narration = root / "narration_en.json"
+        pp.save(
+            narration,
+            {
+                "language": "en",
+                "beats": [{"id": "B01", "text": "Calcium crystals slip into the inner ear canal."}],
+            },
+        )
+        captured_jobs = []
+
+        def fake_run(cmd, **kwargs):
+            if "--job" in cmd:
+                job = json.loads(Path(cmd[-1]).read_text())
+                captured_jobs.append(job)
+                for row in job["beats"]:
+                    Path(row["output"]).write_bytes(b"good-en-take")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        def decoded_or_probed(cmd, **kwargs):
+            if cmd[0] == "ffprobe":
+                return json.dumps({"streams": [{"sample_rate": "24000"}]})
+            return b"\x10\x10" * 24000
+
+        with (
+            patch.object(rn, "load_author_profile", return_value=(root / "author.yaml", author)),
+            patch.object(rn, "load_backend_profile", return_value=(root / "backend.yaml", {"audio": {"voice": spec}})),
+            patch.object(rn, "select_audio_backend", return_value="voice"),
+            patch.object(rn.subprocess, "check_output", side_effect=decoded_or_probed),
+            patch.object(rn, "normalize", side_effect=lambda s, d: d.write_bytes(s.read_bytes())),
+            patch.object(rn.subprocess, "run", side_effect=fake_run),
+        ):
+            res = rn.synthesize(root, narration, root / "audio_en")
+        self.assertEqual(res["baseline"]["language"], "en")
+        self.assertNotIn("prompt_text", res["baseline"])
+        self.assertNotIn("prompt_text", captured_jobs[0])
+
+        srt_bilingual = (
+            "1\n00:00:00,000 --> 00:00:04,500\n"
+            "耳石症本质是碳酸钙结晶滑入半规管\n"
+            "Benign positional vertigo happens when tiny calcium crystals slip into a canal.\n\n"
+            "2\n00:00:04,500 --> 00:00:08,000\n"
+            "手法复位几分钟就能把耳石送回原位\n"
+        )
+        rep = zsg.audit_srt_zero_split(srt_bilingual, protected_terms=["耳石症", "半规管"])
+        self.assertTrue(rep["ok"], f"Expected bilingual two-tier SRT to pass: {rep}")

@@ -35,3 +35,10 @@
 逐集返修先读本集导演稿、实际候选和上一轮 Review，明确应讲清的含义、画面实际表达和最早缺口，再决定保留、局部修复或重写镜头。`evaluate_episodes.py` 的代码统计只用于导航和定位可疑集，不按分数决定合格、重写或升级。`kit/patterns.ts` 的动作模式是可选实现工具，由本镜语义选择、调整或不用；跨集复用原语不复用导演。每集记录问题时码、实际改变、修后候选和真实复核范围；批量修工具、重渲染或代表集通过不能替代其他各集审片。已知表意或声音缺陷继续返修，不计为已完成，也不带 passed/ready 混入用户最新版。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
 
 消费导演交来的语境注音与停顿意图，启动推理前将原生注音转换并核对实际模型词表；保存 tts_text/model_text。修订建立独立文件，重配只命中目标段；retime保留字幕语义断句，比例时码仍须复核。 方法见 `runtime/workbench/docs/28_初版质量与高效返修流程.md`。
+
+
+## AutoCast v2 2.5D 景深运镜、二代骨骼表演与编译前置拦截（2026-12）
+
+1. **2.5D 暗盒景深与确定性纯函数运镜 (`staging.ts` + `cameraDirector.ts`)**：`paperWorld()`（裁剪于 `y=0..558`）与 `foreground()`（`y=56..558` 逆向侧翼视差，绝不侵入顶部标题带与底部胡桃木字幕台）默认启用 `depth: "theatre"`（`depth: "flat"` 占比 `<= 25%`），全片 `>= 70%` 镜头绑定 `cameraPushIn` / `cameraPullBack` / `cameraPanFollow` / `cameraTwoPointRack` / `cameraTabletopDrift` 纯函数相机曲线（`window.__seek(t)` 任意帧幂等）。任何 `>= 12.6s` 的长镜头必须严格沿 `score.cues` 句间气口切分为独立视觉分镜，严禁 `AUTO_SUBSHOTS` 克隆 `render()`。
+2. **二代骨骼纸偶解算 (`puppetRig.ts` v2)**：通过 `actStagePuppet` / `drawPuppetRig` 驱动 2D 舞台目标逆运动学 Target IK（`lookAt`、`pointAt` 真实指向舞台焦点坐标）、双臂协同手势（`farGesture`）、12fps 定格步态走入（`walkFromX`、`strideLift01`），以及保表情分层剪纸口型 `drawLayeredPaperViseme`（让 `dr_mie_papercut_fullbody_v1` 在保持 `warm`/`focus` 眉眼微表情的同时实现精准对口型开合）。
+3. **编译即门禁 (`first_draft_preflight.py` + `paper_project.py build/render`)**：`ChecklistCard` 严格限制在 `<= 20%`（0 连续、0 跨镜复读），优先使用紧贴道具的 `drawAnchoredObjectTag`；`paper_project.py build` 与 `render` 已内联 `anti_ppt_gate.audit_project_anti_ppt`（含 `non_cutout_or_opaque_prop` 透明剪纸校验），违规初稿在编译期即刻拦截。

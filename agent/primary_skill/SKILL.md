@@ -119,7 +119,7 @@ python3 runtime/native_helpers/med_autocast.py assets --workspace <workspace> --
 
 用户从 publish/观看与发布.html 查找所有当前主题，系列与分集使用用户语言展示名；英文技术 ID 继续用于制作与内部交接。名称映射由 workbench.yaml.series.<series_id>.delivery 持有，所有包器共享 delivery_layout.locations。publish_catalog 提供离线观看页、实际 TXT 文案合集、链接回查和显式可恢复迁移；不把制作批次、历史、候选和机器清单留在用户入口。初始化默认此布局，旧工作区不静默搬迁；名称或导航欠项保留候选与质量债。见 runtime/workbench/docs/30_用户交付目录与导航SOP.md。
 
-当前配音统一通过随包 `render_narration` 与 `render_series_tts`，默认条理讲解；原生中文拼音和英文 CMU 音素从可读编辑标记转换，固定参考声线，`normalize=false`。每批复用参考编码，缓存绑定模型、运行包与 worker 身份，停顿与时码按真实采样写回。
+当前配音统一通过随包 `render_narration` 与 `render_series_tts`，合成前必须先执行 `chinese_prosody_lexicon.py --narration preproduction/narration.json --in-place`（或 CLI `polish-narration --in-place`）+ `narration_text_guard.py --strict-warnings`（0 errors, 0 warnings）：自动基于 `jieba`（`HMM=False`）修复词中错逗点（如 `自，己`、`的，` 裂口）与双语字幕超长行，并在 `tts_text` 自动注入/纠偏 220+ 临床与通识高危多音字（如 `<粘连|ZHAN1 LIAN2>`、`<咯血|KA3 XUE4>`、`<屏气|BING3 QI4>`、`<作坊|ZUO1 FANG5>`）；`VoxCPM2` 原生 `{...}` 仅支持小写带调汉语拼音（已彻底废止并静态拦截英文 CMU 花括号音素）；纯英文/外语轨（`papercut_theatre_en`）必须绑定目标语同声纹锚点 `voice_anchor_en_v1.wav` + 尾部带空格的英文 `prompt_text`（多语混用外语子段自动启用 `auto_lang_continuation`），配合 4D 跨句声纹连续性护栏（相邻句 `df0 <= 1.9st`、`dtilt <= 3.8 dB`、`timbre_dist <= 0.32`）、`< 4.2s` 短句有效语音段 RMS `-19.5 dBFS` 均衡与整集连续 GPU 分片，彻底消除跨句变声与吞词。每批复用参考编码，缓存绑定模型、运行包与 worker 身份，停顿与时码按真实采样写回。
 
 配音修复后先用 `audit_narration_samples` 核对每个源 take 是否完整保留在原始拼接 PCM，再用 `audit_audio_freshness` 核对 source/timing/mix/render/publish 的当前绑定。两者只定位物理截字、旧轨和交接失配，不批准读音、语气或完整听感。发现失配时保留可消费候选并继续独立 Stage，已知旧 MP4 不得当作用户最新版。
 
@@ -140,3 +140,10 @@ python3 runtime/native_helpers/med_autocast.py assets --workspace <workspace> --
 经验提案使用 `source_refs`、`target_scope: {kind, id}`、`content_kind`、`proposed_rule_or_mechanism`、`evidence_class`、`review_requirement`，经有权维护者接受后调用 Framework 共用机制写回原文。MAC 持有医学、制作与复用语义判断；私人作者资料和单集结论不自动进入产品规则。来源漂移、过期或撤回时按任务必要性处理缺口；媒体生成和发布前重新核对影响行动的作者授权与关键约束。遵循 Framework 的知识来源与记忆政策，本领域落位见 `docs/architecture.md`。
 
 媒体数据与构建依赖严格区分**制作态过程数据**与**长期必存权威数据**（`working` → `sealed` → `retired` 三态生命周期）：当前输入、源码、故事/导演/分镜、来源/许可、全局素材母版与当前交付保全；严禁在单集或修订目录单独运行 `npm ci`/`npm install` 长期保留项目级 `node_modules`，统一通过 `paper_project build`（`shared_node_deps` 共享锁文件依赖池）构建；无独立用途的渲染暂存（`out/.render-*`）、逐帧缓存、项目级 `node_modules` 与可重建混音中间轨按精确计划删除。单集验收交付且 `out/current.json` 与 `publish/video.mp4` 字节一致后，运行 `paper_project seal --apply` 转入定稿封存态（退场 `mix-history` 与无引用高清 `qa/` 截帧、无损 FLAC 归档混音/分段、库素材与成品副本按 `storage-hydration.json` 脱水，后续编辑/构建/`revise` 自动解冻）；批次结束后运行 `project_lifecycle optimize --apply`（一键完成常规清理、退役修订谱系归档退场、交付备份限额 `archive_keep_latest=1`、批量封存、APFS CoW 物理块去重及可选 `--include-work-prune`）并以 `plan_workspace_retention check` + `project_lifecycle report` 核对健康状态为 `clean` 与双口径空间占用。详见 `runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md`。
+
+## AutoCast v2 反 PPT 立体医学纸剧场与初稿硬门禁（2026-12）
+
+- **前置分镜契约 (`preproduction/storyboard.json`, `autocast_storyboard/v2`)**：初稿写 TS 前必先定义逐镜 `silent_read`（去字静音下可看懂的生理/临床物理事件）、`visual_mechanism`、`camera_mode` 与 `host_blocking`；超 `12.5s` 长镜严格沿 `score.cues` 气口做视觉切分，零音频重配漂移。
+- **十大物理机关保底 + 自由医学 Canvas2D 探索无上限**：`theatreDirector.ts` 十大纸艺交互装置保底，同时鼓励编写 `bespokeCanvasScenes.ts` / `freeform_canvas:*` 生理机制动画（动脉搏动与水银柱、肾单位钾钠旋转交换泵、黏膜上皮免疫屏障等）；禁用三栏 `ChecklistCard` 幻灯片（`<= 20%`，改用引线短签 `drawAnchoredObjectTag` 并避开左右走位纸偶白大褂边缘），纯英文集 (`papercut_theatre_en`) 必须从英文 `cue.subtext` 提取舞台标题/物签。
+- **2.5D 运镜、v2 目标 IK 与 Dr.咩分层剪纸口型**：默认 `depth: "theatre"` + `cameraDirector.ts` 主动运镜（`>= 70%`）；`puppetRig.ts` v2 驱动 2D 目标 IK 注视与指物、双臂协同、12fps 进场步态及保留 `warm/focus` 眼神的 `dr_mie_papercut_fullbody_v1` 分层剪纸对口型，全片保留 `>= 20%` `offstage` 全屏机制特写。
+- **初稿前置拦截与实测 50 分制审计**：`first_draft_preflight.py` 与 `paper_project.py build/render` 强制执行 `anti_ppt_gate.py` 与 `evaluate_rendered_video_50pt`（绑定 `video_sha256` 落盘 `qa/visual_review_report.json`，废除硬编码高分）。

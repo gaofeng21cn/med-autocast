@@ -73,3 +73,10 @@
 五小时级全季优化按单集保存 `retime/build/preview/mix/render/package` 回执和当前 Score/MP4 指针。中断后先读最近完整回执、当前 `out/current.json`、mix lineage 与 publish manifest，从最深未完成阶段继续；不重复生成已经绑定的旁白，不用旧目录或修改时间猜当前版本。第一次 animatic 后查看实际动作，再决定本集如何继续；resolve_motion_audit 仅只读汇集声明。按 runtime/workbench/docs/42_paper-collage-mv制作方法适配.md 先做道具各状态与局部完整小戏，用接触锚点、不同缓动和停顿落实导演；不靠字段/动作量清零扩展全季。
 
 构建统一通过 `paper_project build` 使用工作区共享构建依赖池（`.cache/node-deps/<fingerprint>`），禁止在单集或修订目录单独运行 `npm ci` / `npm install` 生成项目级 `node_modules`。本阶段结束或切换修订时按 `runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md` 运行单集 `paper_project prune --apply`（或 `plan_workspace_retention`）判断文件必要性，保全当前输入和真实审核引用，仅对保留项无损压缩，清理项目级 `node_modules`、渲染暂存与可重建中间物并留下回执。
+
+
+## AutoCast v2 2.5D 景深运镜、二代骨骼表演与编译前置拦截（2026-12）
+
+1. **2.5D 暗盒景深与确定性纯函数运镜 (`staging.ts` + `cameraDirector.ts`)**：`paperWorld()`（裁剪于 `y=0..558`）与 `foreground()`（`y=56..558` 逆向侧翼视差，绝不侵入顶部标题带与底部胡桃木字幕台）默认启用 `depth: "theatre"`（`depth: "flat"` 占比 `<= 25%`），全片 `>= 70%` 镜头绑定 `cameraPushIn` / `cameraPullBack` / `cameraPanFollow` / `cameraTwoPointRack` / `cameraTabletopDrift` 纯函数相机曲线（`window.__seek(t)` 任意帧幂等）。任何 `>= 12.6s` 的长镜头必须严格沿 `score.cues` 句间气口切分为独立视觉分镜，严禁 `AUTO_SUBSHOTS` 克隆 `render()`。
+2. **二代骨骼纸偶解算 (`puppetRig.ts` v2)**：通过 `actStagePuppet` / `drawPuppetRig` 驱动 2D 舞台目标逆运动学 Target IK（`lookAt`、`pointAt` 真实指向舞台焦点坐标）、双臂协同手势（`farGesture`）、12fps 定格步态走入（`walkFromX`、`strideLift01`），以及保表情分层剪纸口型 `drawLayeredPaperViseme`（让 `dr_mie_papercut_fullbody_v1` 在保持 `warm`/`focus` 眉眼微表情的同时实现精准对口型开合）。
+3. **编译即门禁 (`first_draft_preflight.py` + `paper_project.py build/render`)**：`ChecklistCard` 严格限制在 `<= 20%`（0 连续、0 跨镜复读），优先使用紧贴道具的 `drawAnchoredObjectTag`；`paper_project.py build` 与 `render` 已内联 `anti_ppt_gate.audit_project_anti_ppt`（含 `non_cutout_or_opaque_prop` 透明剪纸校验），违规初稿在编译期即刻拦截。

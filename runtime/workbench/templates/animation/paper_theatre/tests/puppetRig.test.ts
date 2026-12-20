@@ -52,8 +52,8 @@ function makeSampleRig() {
   });
   return {
     version: 1,
-    actorId: "dr_mie",
-    imageId: "dr_mie_desk_puppet_v1",
+    actorId: "persona_example",
+    imageId: "persona_example_desk_puppet_v1",
     logicalWidth: 400,
     logicalHeight: 500,
     origin: [200, 480],
@@ -216,7 +216,7 @@ test("drawPuppetRig draws 6 hierarchical parts with clipping, facing flip, bound
     return;
   }
   const rig = makeSampleRig();
-  const mock = makeMockStage({ dr_mie_desk_puppet_v1: { width: 1024, height: 1024 } });
+  const mock = makeMockStage({ persona_example_desk_puppet_v1: { width: 1024, height: 1024 } });
   const perf: any[] = [];
   const res = mod.drawPuppetRig(mock.stage, 2.5, {
     rig,
@@ -238,7 +238,7 @@ test("drawPuppetRig draws 6 hierarchical parts with clipping, facing flip, bound
   assert.equal(mock.clipRects.length, 1);
   assert.equal(mock.clipRects[0].h, 732);
   assert.equal(mock.boundsCalls.length, 1);
-  assert.equal(mock.boundsCalls[0].name, "dr_mie_desk_puppet_v1");
+  assert.equal(mock.boundsCalls[0].name, "persona_example_desk_puppet_v1");
   assert.equal(perf.length, 1);
   assert.equal(perf[0].pose, "neutral:open_palm");
 });
@@ -277,7 +277,7 @@ test("drawPuppetRig supports one-piece arm_far_arm and tactile layerShadow", asy
   delete (rig.joints as any).armFarForearm;
   (rig.parts as any).arm_far_arm = { x: 570, y: 280, w: 120, h: 190, pivotX: 0.5, pivotY: 0.2 };
 
-  const mock = makeMockStage({ dr_mie_desk_puppet_v1: { width: 1024, height: 1024 } });
+  const mock = makeMockStage({ persona_example_desk_puppet_v1: { width: 1024, height: 1024 } });
   mod.drawPuppetRig(mock.stage, 2.0, {
     rig,
     beats: [{ at: 0, mood: "neutral", gesture: "open_palm" }],
@@ -326,7 +326,7 @@ test("drawPuppetRig supports static grounded lowerBody and sourceFacesRight sign
   rig.joints.lowerBody = { x: 205, y: 480, scale: 1 };
   rig.forearmNearVariants.point_card = "arm_near_forearm_open";
 
-  const mock = makeMockStage({ dr_mie_desk_puppet_v1: { width: 1024, height: 1024 } });
+  const mock = makeMockStage({ persona_example_desk_puppet_v1: { width: 1024, height: 1024 } });
   const res = mod.drawPuppetRig(mock.stage, 1.5, {
     rig,
     beats: [

@@ -33,3 +33,10 @@
 ## 初稿动作证据与长批次经验
 
 第一次 animatic 后对着真实动作保留本镜解释职责、可见变化或稳定关系、阅读停留和邻镜承接。先检查道具状态图，再把本集一段做深；方法见 runtime/workbench/docs/42_paper-collage-mv制作方法适配.md。resolve_motion_audit 只汇集已有声明，不自动补写证据。长任务逐集恢复，批量/字段齐全不代替语义、连续动态、声音或医学审查。
+
+
+## AutoCast v2 反 PPT 硬门禁与无上限 Canvas2D 导演规范（2026-12）
+
+1. **前置分镜契约 (`preproduction/storyboard.json`, `autocast_storyboard/v2`)**：正式制作前必须落盘结构化分镜（可用 `runtime/workbench/scripts/validate_paper_theatre_storyboard.py` 校验），逐镜写明去字静音亦可读的物理视觉事件 `silent_read`（`>= 12` 字）、`visual_mechanism`、`camera_mode`、`depth: "theatre"` 与 `host_blocking`（全片 `>= 3` 种站位、至少 `20%` `offstage` 纯舞台视觉奇观镜，单集遴选 `6–8` 件透明 RGBA `_papercut_` 道具，严禁将不透明 `16:9` `keyframes` 图板或 `*-dark` 质检图当成 2.5D 道具）。
+2. **下限地板 + 无上限自由探索 (`creative_ceiling=open`)**：`src/kit/theatreDirector.ts` 提供的 10 套 `actions.ts` 驱动物理纸艺装置（翻页病历古籍、四折解剖/路线地图、黄铜动平衡天平、掀层剖面折页、放大镜 1.48x 裁剪扫描、编年滚展长卷、物理撕纸双界对照、因果骨牌实验台、线索证据板、星盘原位叠化）仅作为**最低质量地板**；强烈鼓励导演与动画师针对具体生理/病理机制自由编写程序化 TypeScript Canvas2D 场景（`src/kit/bespokeCanvasScenes.ts` 如动脉脉搏血流动力学、肾单位离子交换泵、黏膜免疫屏障，或任意 `freeform_canvas:<custom_scene>`）。
+3. **纯英文剧集舞台零中文泄漏**：`papercut_theatre_en` 剧集提取舞台标题与物件锚点标签时必须优先读取英文 `cue.subtext`，彻底剥离全角标点残片，确保舞台区 100% 纯英文零中文混杂。

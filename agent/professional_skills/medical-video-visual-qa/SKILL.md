@@ -163,3 +163,8 @@ H3对照按[研究方案第6节](../../../runtime/workbench/docs/12_H3调研与�
 - **正式含字预览铁律、`papercut_theatre` 复核与声学/词界硬检（2026-12-09 升级）**：① 重渲前须先清理旧 `qa/preview-*` 目录，调用 `paper_project.py preview` 输出最新 `qa/preview-<timestamp>/{contact.jpg,mobile-360.jpg,cut-pairs.jpg}` 时**严禁传入 `--clean`**，送审前必核 `preview.json` 的 `primary_view === "final"` 及 `first_draft_preflight.py` 零 `puppet_rig_atlas_bounds_mismatch`，通过多模态主模型 **50 分制 5 维度评审（`total >= 40` 且单项 `>= 7`、零硬伤、零安全失误）**；② `papercut_theatre` 专项加检 `1225×1313` 图集无躯干/四肢 UV 裁切、近景 `desk` 藏远拳且浅墙区 `y <= 480` 文字用深松墨色 `#163f3a`（禁 `cream` 隐字）、全身 `point_card` 单臂与 `armFarUpperRot` 垂臂 `>=120px` 落差、桌面立牌底座+接触影及次级字号 `>=29px`；③ 声学与字幕复核强制通过 `narration_text_guard.py --audit-project`（`f0_p98_max < 295 Hz`、`f0_med_span < 35 Hz`、`rms_span <= 2.2 dB`、`0` 尖声/跳调/响度离群），并核对 360px 双行字幕无跨词折行；ASR 与声学通过仍不能替代实际听辨，`full_listening`/`medical` 未人工复听前诚实保留 `pending`。
 
 - **多语种视听与零溢出专项复核（2026-12-19 升级）**：核验纯外语集舞台区 100% 零中文锚点混用、中外语混用集仅外语段显示双层字幕、`x<=1198` 卡片/胶囊零越框溢出、`zero_split_guard.py` 双层双语/单行中文零断词通过，以及跨语种克隆声线保留原主讲人音色且无中文 `prompt_text` 串扰（详见 [多语种配音与排版规范](../../../docs/multilingual-production.md)）。
+
+## 2026-12 v2 初稿反 PPT 硬门禁与自由 Canvas2D 标准
+
+- 构建前必有 `preproduction/storyboard.json` (`autocast_storyboard/v2`) 并通过 `first_draft_preflight.py` 与 `anti_ppt_gate.py`（`depth:"flat" <= 25%`、`camera >= 70%`、`ChecklistCard <= 20%` 禁连用、禁 `AUTO_SUBSHOTS`、纯英文集从 `cue.subtext` 取舞台英文标题防空标点或中文泄漏、`drawPapercutClinicFullRoom(c, 536)` 传有限数值 `floorY`）。
+- 视觉层以 `theatreDirector.ts` 十大物理机关保底，优先用 `bespokeCanvasScenes.ts` / `freeform_canvas:*` 自由创作贴合病理生理的动态 Canvas2D 机关；`Dr.咩` 启用 `puppetRig.ts` v2 目标 IK 指物、12fps 步态、保留眼神的分层剪纸对口型及 `>= 20%` `offstage` 全屏特写；成片由 `evaluate_rendered_video_50pt` 实测帧内动态 `dM` 出具 `qa/visual_review_report.json` (`>= 43.0/50`)。

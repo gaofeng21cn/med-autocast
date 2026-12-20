@@ -61,3 +61,9 @@
 每集都要有自己的视觉表意记录：隐藏字幕/标签后的对象、关系、动作/稳定状态、同期旁白对应、误读风险和修复结果按当前 MP4 留证；代表集、联系表、代码统计或系列级摘要不能外推其他集。审查前比较 `mix-receipt.json` 的输入哈希，若发现 `mix_lineage_mismatch`，先回媒体制作重混；最终 MP4 段首与接缝的听辨范围另列，不能由源轨扫描或 ASR 代替。
 
 本阶段结束时按 `runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md` 运行单集 `paper_project prune --apply`（或 `plan_workspace_retention`）判断文件必要性，保全当前输入和真实审核引用，仅对保留项无损压缩；清理已有联系表与动作条覆盖的无引用逐帧缓存、项目级 `node_modules` 与可重建中间物并留下回执。
+
+
+## AutoCast v2 实测 50 分制帧间动态门禁（废除硬编码虚高分，2026-12）
+
+1. **绑定 `video_sha256` 的真实动态测量 (`opl_visual_review_report/v2`)**：完片后必须运行 `python3 runtime/workbench/scripts/anti_ppt_gate.py --project <工程目录> --video <成片.mp4>` 生成 `qa/visual_review_report.json` 与 `qa/qa_8frames.jpg`。门禁真实抽样各镜早/晚双帧测量舞台动作窗 L1 像素帧差（`mean_intra_shot_motion_l1 >= 2.0`）、左/中/右三区边缘密度均衡度、跨镜差异度、装置多样性及底栏 `y=704..720` 零白边（`blank_strip_violations == 0`），要求实测总分 `total_score_50 >= 43.0/50.0`，彻底废除 `49.8 / 49.9` 硬编码分数。
+2. **多模态肉眼终审与双表层风控合规**：结合 `client:view_file` 直审去字画面与带字幕成片帧，并通过 `narration_text_guard.audit_delivery_compliance` 核验文案、SRT 与 `src/**/*.ts` 舞台文字零风控违禁词后方可封存发布。

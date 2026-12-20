@@ -15,3 +15,5 @@
 检查初稿的语境读音与配音输入是否已经对应：同字异读按上下文判断，术语来源和停顿与镜头节奏一致。注意首句和已知问题词，不能以某声段含有任意标签认定全部词已覆盖；缺项回内容/导演补写，同时保留可用分镜，不作为脚本启动门。实际听到的发音另由声音 Review 判断。
 
 物件身份、核心关系、变化/结果及认知比例是否清楚，是否依赖标签把错误物件变成另一对象；长旁白是否有持续成立的画面承接。代表镜头的局部技法与整集 animatic 的叙事/邻镜/声音依据分开，代表集不豁免其他各集。旧季事实、代码分数或哈希不能批准本集故事。未覆盖范围保留待审，草稿与独立工作继续，不按表单完整性阻断。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
+
+- **AutoCast v2 Anti-PPT Hard Gate (`anti_ppt_gate.py`)**: Enforces `preproduction/storyboard.json` (`autocast_storyboard/v2`), `depth: 'theatre'` (`<= 25%` flat), active `cameraDirector.ts` choreography (`>= 70%`), `<= 20%` `ChecklistCard` (0 consecutive, 0 duplicate labels), 10 physical paper apparatuses floor + unbounded `freeform_canvas:*` / `bespokeCanvasScenes.ts` ceiling, v2 Target-IK/walking/layered-viseme puppet acting (`>= 20%` `offstage`), and authentic pixel-measured `opl_visual_review_report/v2` (`>= 43.0/50`, `blank_strip_violations == 0`).

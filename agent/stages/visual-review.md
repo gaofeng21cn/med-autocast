@@ -32,3 +32,9 @@ preview 的去文字帧、`richness` 与 `richness_debt` 帮助定位未登记�
 
 
 中文旁白按完整语境确定多音字和医学术语读音。配音输入可用后端原生注音，字幕保留正文；先听首句与高风险词所在整段，局部重配同步时码并复核最终混音。普通中文 ASR 同字转写、注音输入成功与响度结果不能证明实际读音。当前 `audio/pronunciation-review.json` 是听辨索引，未覆盖听辨保持待审；已明确拒用的旧音不得复用。详见 `runtime/workbench/docs/27_中文配音发音控制与听辨SOP.md`。逐集核对每次段间切换和结尾，沿源 take → 拼接轨 → 归一化轨 → mix → 最终 MP4 核对首词、尾词、接缝与实际时码。静音、能量、ASR 和波形指纹只证明各自定位或链路事实；无 BGM 与最终混音的实际听辨分别记录，没有听过不写读音或完整听感通过。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
+
+
+## AutoCast v2 实测 50 分制帧间动态门禁（废除硬编码虚高分，2026-12）
+
+1. **绑定 `video_sha256` 的真实动态测量 (`opl_visual_review_report/v2`)**：完片后必须运行 `python3 runtime/workbench/scripts/anti_ppt_gate.py --project <工程目录> --video <成片.mp4>` 生成 `qa/visual_review_report.json` 与 `qa/qa_8frames.jpg`。门禁真实抽样各镜早/晚双帧测量舞台动作窗 L1 像素帧差（`mean_intra_shot_motion_l1 >= 2.0`）、左/中/右三区边缘密度均衡度、跨镜差异度、装置多样性及底栏 `y=704..720` 零白边（`blank_strip_violations == 0`），要求实测总分 `total_score_50 >= 43.0/50.0`，彻底废除 `49.8 / 49.9` 硬编码分数。
+2. **多模态肉眼终审与双表层风控合规**：结合 `client:view_file` 直审去字画面与带字幕成片帧，并通过 `narration_text_guard.audit_delivery_compliance` 核验文案、SRT 与 `src/**/*.ts` 舞台文字零风控违禁词后方可封存发布。

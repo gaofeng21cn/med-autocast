@@ -1,0 +1,48 @@
+{
+  "schema": "opl.autocast.domain_pack.v1",
+  "id": "medical",
+  "package_id": "med-autocast",
+  "display_name": {
+    "zh-CN": "循证医学科普视频领域包",
+    "en-US": "Evidence-Based Medical Video Domain Pack"
+  },
+  "presenter": {
+    "actor_id": "dr_mie",
+    "display_name": "Dr.咩",
+    "desk_image_id": "dr_mie_desk_papercut_v1",
+    "fullbody_image_id": "dr_mie_fullbody_papercut_v1",
+    "role_aliases": [
+      "doctor",
+      "physician",
+      "clinician",
+      "dr_mie",
+      "医生",
+      "临床主讲"
+    ]
+  },
+  "sound_palette": {
+    "preferred_voice_profile": "dr_mie_warm_clinical_v4",
+    "reference_audio": "assets/authors/dr_mie/voice_reference_clean_10s.wav",
+    "cfg_value": 1.95,
+    "loudness_lufs": -16.0,
+    "gap_seconds": 0.26
+  },
+  "asset_library": {
+    "package_id": "mac-media-assets",
+    "catalog_format": "jsonl",
+    "env_var": "MAC_MEDIA_ASSETS_ROOT",
+    "repository": "https://github.com/gaofeng21cn/mac-media-assets",
+    "taxonomy_path": "contracts/medical_asset_taxonomy.json"
+  },
+  "cover_theme": {
+    "palette_family": "clinical",
+    "default_signature": "Dr.咩 · 循证医学立体剪纸科普",
+    "bilingual_signature": "Dr.咩 · 双语循证医学立体剪纸"
+  },
+  "compliance_pack_path": "contracts/medical_compliance_overlay.json",
+  "miniapp": {
+    "workspace_namespace": "med-autocast.workspace.v1",
+    "data_schema": "med_autocast_miniapp/v1",
+    "note_schema": "med_autocast_review_note/v1"
+  }
+}

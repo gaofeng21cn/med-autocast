@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Explicit invocation of one registered Workbench tool, with its original effects."""
-import argparse
+"""Thin medical DomainPack workbench tool runner delegating to `opl-autocast`."""
+from __future__ import annotations
+
 from pathlib import Path
-from workbench_adapter import run_tool, TOOLS
+import subprocess
+import sys
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--workspace',type=Path,required=True)
-    parser.add_argument('--name',choices=sorted(TOOLS),required=True)
-    parser.add_argument('--bundled',action='store_true')
-    parser.add_argument('arguments',nargs=argparse.REMAINDER)
-    a=parser.parse_args()
-    root=a.workspace.resolve()
-    if a.name != 'environment_check' and not (root/'workbench.yaml').is_file():
-        parser.error('workspace 必须包含 workbench.yaml')
-    args=a.arguments[1:] if a.arguments[:1]==['--'] else a.arguments
-    return run_tool(root,a.name,args,a.bundled)
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 
-if __name__=='__main__':raise SystemExit(main())
+from _engine_locator import activate_medical_domain_env  # noqa: E402
+
+
+def main() -> int:
+    import os
+    engine_root = activate_medical_domain_env()
+    target = engine_root / "runtime/native_helpers/workbench_tool.py"
+    timeout_s = max(30, int(os.environ.get("OPL_TOOL_TIMEOUT_SEC", "3600")))
+    cp = subprocess.run([sys.executable, str(target), *sys.argv[1:]], timeout=timeout_s, check=False)
+    return int(cp.returncode)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

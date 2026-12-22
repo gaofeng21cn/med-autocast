@@ -44,9 +44,9 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/28_初版质量与高效返修流程.md",
-        "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md",
-        "runtime/workbench/docs/46_医学科普独立调研SOP.md",
+        "docs/medical-sop/28_初版质量与高效返修流程.md",
+        "docs/medical-sop/29_医学视频资产库与初稿前置质量SOP.md",
+        "docs/medical-sop/46_医学科普独立调研SOP.md",
         "agent/knowledge/script_hook_exemplars.md"
       ],
       "quality_gate_refs": [
@@ -106,9 +106,9 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
-        "runtime/workbench/docs/28_初版质量与高效返修流程.md",
-        "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md",
+        "docs/medical-sop/26_代码动画技法与风格工作流.md",
+        "docs/medical-sop/28_初版质量与高效返修流程.md",
+        "docs/medical-sop/29_医学视频资产库与初稿前置质量SOP.md",
         "agent/knowledge/script_hook_exemplars.md"
       ],
       "quality_gate_refs": [
@@ -154,7 +154,7 @@
       "tool_refs": [
         "runtime/native_helpers/med_autocast.py",
         "runtime/native_helpers/workbench_tool.py",
-        "runtime/workbench/scripts/check_medical_polyphones.py"
+        "runtime/medical_polyphones.py"
       ],
       "role": "producer",
       "dependency_skill_ids": [
@@ -172,9 +172,9 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
-        "runtime/workbench/docs/28_初版质量与高效返修流程.md",
-        "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md"
+        "docs/medical-sop/26_代码动画技法与风格工作流.md",
+        "docs/medical-sop/28_初版质量与高效返修流程.md",
+        "docs/medical-sop/29_医学视频资产库与初稿前置质量SOP.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/media-production.md"
@@ -221,7 +221,7 @@
       "tool_refs": [
         "runtime/native_helpers/med_autocast.py",
         "runtime/native_helpers/workbench_tool.py",
-        "runtime/workbench/scripts/check_medical_polyphones.py"
+        "runtime/medical_polyphones.py"
       ],
       "role": "producer",
       "dependency_skill_ids": [
@@ -239,8 +239,8 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
-        "runtime/workbench/docs/28_初版质量与高效返修流程.md"
+        "docs/medical-sop/26_代码动画技法与风格工作流.md",
+        "docs/medical-sop/28_初版质量与高效返修流程.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/visual-review.md"
@@ -368,7 +368,7 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/30_用户交付目录与导航SOP.md"
+        "docs/medical-sop/30_用户交付目录与导航SOP.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/review-handoff.md"
@@ -435,8 +435,8 @@
       "knowledge_refs": [
         "agent/knowledge/domain_boundary.md",
         "docs/workspace-adapter.md",
-        "runtime/workbench/docs/26_代码动画技法与风格工作流.md",
-        "runtime/workbench/docs/29_医学视频资产库与初稿前置质量SOP.md"
+        "docs/medical-sop/26_代码动画技法与风格工作流.md",
+        "docs/medical-sop/29_医学视频资产库与初稿前置质量SOP.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/asset-curation.md"

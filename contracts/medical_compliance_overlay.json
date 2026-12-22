@@ -1,0 +1,11 @@
+{
+  "schema": "med_autocast.compliance_overlay.v1",
+  "hard_prohibited_terms": [
+    "包治百病",
+    "100%根治",
+    "祖传秘方包好",
+    "立刻停用处方药",
+    "无需就医包痊愈"
+  ],
+  "mandatory_clinical_boundary": "科普内容不替代个体化面诊与医嘱。"
+}

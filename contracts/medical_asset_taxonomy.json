@@ -1,0 +1,32 @@
+{
+  "schema": "med_autocast.asset_taxonomy.v1",
+  "package_id": "med-autocast",
+  "systems": [
+    "cardiovascular",
+    "gastrointestinal",
+    "endocrine_metabolic",
+    "respiratory",
+    "neurology",
+    "musculoskeletal",
+    "dermatology",
+    "nephrology_urology",
+    "ophthalmology_ent",
+    "womens_health",
+    "pediatrics",
+    "immunology_infectious"
+  ],
+  "patient_tasks": [
+    "symptom_triage",
+    "lab_report_reading",
+    "medication_safety",
+    "chronic_management",
+    "perioperative_prep",
+    "prevention_screening"
+  ],
+  "evidence_tiers": [
+    "guideline_grade_a",
+    "systematic_review",
+    "rct",
+    "clinical_consensus"
+  ]
+}

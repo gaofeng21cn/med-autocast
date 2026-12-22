@@ -4,13 +4,13 @@
 
 ## 先完成中文导演卡
 
-先按[连续性SOP第0.4节](../../../../runtime/workbench/docs/11_解释对应与叙事连续性SOP.md#04-先保证下限再增加效果)确认基础素材及实际可用区间、新生成希望增加什么、失败接回哪里，再记录同期旁白、参考图、开场、一次变化、可用落点和前后连接。只有“需要一个好镜头”而没有可执行替代时先补基础表达。中文导演卡负责医学含义；英文提示不增加事实或建议。
+先按[连续性SOP第0.4节](../../../../docs/medical-sop/11_解释对应与叙事连续性SOP.md#04-先保证下限再增加效果)确认基础素材及实际可用区间、新生成希望增加什么、失败接回哪里，再记录同期旁白、参考图、开场、一次变化、可用落点和前后连接。只有“需要一个好镜头”而没有可执行替代时先补基础表达。中文导演卡负责医学含义；英文提示不增加事实或建议。
 
 例如“少盐也要关注调味品”：同一厨房的调味瓶已在手旁 -> 患者收起瓶子 -> 注意力回到原菜肴。这个动作表达减少额外调味，不能冒充展示了包装钠含量比较；比较需要另一个包装近景，由后期放相同单位的审定示例。
 
 ## 按实际输入选择模式
 
-人物构图反例（2026-09-08）：`teal-shirted torso ... in the background`直接引入无头躯干，`pushes in ... retaining the entire dish and both hands`没有保护头部；已生成视频出现了相应问题。完整首帧不补救错误的终点构图要求。优先中景和固定机位；可用正向构图描述：`A medium-wide shot keeps the man's entire head, both hands and the dish visible throughout the action, with clear space above his hair. The camera holds its position as he places the green garnish onto the dish.` 这段是修订示例，未作为新请求验证；采用前仍须核对实际首帧和模型输出。详见[构图复盘](../../../../runtime/workbench/docs/production-lessons.md)。
+人物构图反例（2026-09-08）：`teal-shirted torso ... in the background`直接引入无头躯干，`pushes in ... retaining the entire dish and both hands`没有保护头部；已生成视频出现了相应问题。完整首帧不补救错误的终点构图要求。优先中景和固定机位；可用正向构图描述：`A medium-wide shot keeps the man's entire head, both hands and the dish visible throughout the action, with clear space above his hair. The camera holds its position as he places the green garnish onto the dish.` 这段是修订示例，未作为新请求验证；采用前仍须核对实际首帧和模型输出。详见[构图复盘](../../../../docs/medical-sop/production-lessons.md)。
 
 | 模式 | 输入含义 | 提示结构 |
 | --- | --- | --- |

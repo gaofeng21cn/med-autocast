@@ -1,6 +1,6 @@
 # 制作与交付运维 SOP
 
-本文归口媒体后端调度、视听复核、中断恢复以及成片打包与双平台交付的长期运维边界。专业实现见[成片与发布 Skill](../agent/professional_skills/medical-video-release-packager/SKILL.md)及[系列 SOP 第 7 节](../runtime/workbench/docs/04_医学科普视频系列SOP.md#7-发布交付)。
+本文归口媒体后端调度、视听复核、中断恢复以及成片打包与双平台交付的长期运维边界。专业实现见[成片与发布 Skill](../agent/professional_skills/medical-video-release-packager/SKILL.md)及[系列 SOP 第 7 节](medical-sop/04_医学科普视频系列SOP.md#7-发布交付)。
 
 ## 媒体后端运行
 
@@ -52,7 +52,7 @@ S10 文案只在登记 `release_catalog` 维护，含义变化交内容策划回
 
 代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理。
 
-用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。新建独立版（如 `papercut_theatre` 立体剪纸新版）登记 `workbench.yaml` 时须严格使用 `publish_root`（禁写 `publish_dir`）、独立 `topic_id` 与专属 `delivery.{active, display_name, episode_dirs}`（严禁沿用克隆来源系列的 `delivery` 映射），且 `06_release_catalog.yaml` 须补齐 `schema: medical_video_release_catalog/v1` 及每集完整双平台与审签字段（`xiaohongshu_title <= 20`）后再执行 `publish_catalog`。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](../runtime/workbench/docs/30_用户交付目录与导航SOP.md)。
+用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。新建独立版（如 `papercut_theatre` 立体剪纸新版）登记 `workbench.yaml` 时须严格使用 `publish_root`（禁写 `publish_dir`）、独立 `topic_id` 与专属 `delivery.{active, display_name, episode_dirs}`（严禁沿用克隆来源系列的 `delivery` 映射），且 `06_release_catalog.yaml` 须补齐 `schema: medical_video_release_catalog/v1` 及每集完整双平台与审签字段（`xiaohongshu_title <= 20`）后再执行 `publish_catalog`。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](medical-sop/30_用户交付目录与导航SOP.md)。
 
 ### 浏览器 CDP 无人值守上架与存量原帖替换纪律
 

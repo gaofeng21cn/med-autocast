@@ -9,29 +9,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout unified opl-autocast engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: gaofeng21cn/opl-autocast
+          ref: main
+          path: .ci-deps/opl-autocast
+          persist-credentials: false
       - name: Checkout Framework Python ABI
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: gaofeng21cn/one-person-lab
           ref: v1-final
-          path: framework
+          path: .ci-deps/framework
           sparse-checkout: python
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - name: Install lossless media and subtitle tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp flac ffmpeg fonts-noto-cjk
-      - run: python -m pip install -r runtime/workbench/requirements.txt
-      - name: Install and verify paper_theatre Remotion kit
-        run: |
-          npm --prefix runtime/workbench/templates/animation/paper_theatre ci --ignore-scripts --no-audit --no-fund
-          npm --prefix runtime/workbench/templates/animation/paper_theatre test
+      - run: python -m pip install pyyaml pillow
       - env:
-          OPL_FRAMEWORK_PYTHON_ROOT: ${{ github.workspace }}/framework/python
+          OPL_AUTOCAST_ROOT: ${{ github.workspace }}/.ci-deps/opl-autocast
+          OPL_FRAMEWORK_PYTHON_ROOT: ${{ github.workspace }}/.ci-deps/framework/python
         run: scripts/verify.sh fast

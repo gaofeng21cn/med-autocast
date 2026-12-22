@@ -2,7 +2,7 @@
   "schema_version": "opl.package.v2",
   "identity": {
     "id": "med-autocast",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "intent": "agent",
     "name": {
       "zh-CN": "Med Auto Cast",
@@ -44,6 +44,13 @@
     "opl_base": "^2.0.0",
     "packages": [
       {
+        "id": "opl-autocast",
+        "presence": "required",
+        "required_capabilities": [
+          "opl-autocast"
+        ]
+      },
+      {
         "id": "mac-media-assets",
         "presence": "required",
         "required_capabilities": [
@@ -84,7 +91,8 @@
         "./runtime/native_helpers/app_contribution.py"
       ],
       "transport": "stdin_json_stdout_json"
-    }
+    },
+    "domain_pack_ref": "./domain_pack.json"
   },
   "ui": {
     "declarative": {

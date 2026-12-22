@@ -84,7 +84,7 @@ OPL 阶段输出以可引用产物为中心：返回真实 `artifact_refs` 与�
 
 审看修订优先使用当前工作区登记或当前任务确认的专用包器，先读其参数、制作单与母版路径。现有目录采用 medical_video_review_package/v1 或尚未建包，且没有适用的专用包器时，随包 package_review 直接接收原制作单、当前母版和原审看记录，按原文案格式生成本集交付，更新系列清单并逐字节回读。正式 v2 清单继续使用原匹配包器，不能在同一清单中混写审看包字段。不能用通用 final 包器覆盖 review 修订。OPL 三个公开动作仍由 StageRun 加载专业 Skill，不是同名 Python 命令。
 
-本地工具源码与已安装缓存分别生效。当前任务修订工具但尚未安装新版时，按[本地工具修订的显式验证入口](../runtime/workbench/docs/20_纸剧场单集工具与局部返修.md#本地工具修订的显式验证入口)选择已核对的工作台源码，并回读同根 renderer/检查器和实际预览；不改旧缓存，也不把源码修复当作安装完成。默认随包路由保持不变。
+本地工具源码与已安装缓存分别生效。当前任务修订工具但尚未安装新版时，按[本地工具修订的显式验证入口](medical-sop/20_纸剧场单集工具与局部返修.md#本地工具修订的显式验证入口)选择已核对的工作台源码，并回读同根 renderer/检查器和实际预览；不改旧缓存，也不把源码修复当作安装完成。默认随包路由保持不变。
 
 ## 直接读取原制作单和交付包
 
@@ -94,7 +94,7 @@ python3 runtime/native_helpers/med_autocast.py preflight-workbench --workspace /
 
 `--plan` 和 `--master` 来自当前任务确认的独立输入；不从待验证交付清单反推“当前版本”，不按前缀或修改时间猜测。支持制作单 video_production_plan/v2、v3 和交付 medical_video_review_package/v1、medical_video_series_delivery/v2，原文件原地读取，**不要求生成另一套 Med Auto Cast 制作单**。默认读内部 deliveries 系列清单，旧工作区兼容读取 publish_root 的历史 manifest；可用 --delivery 指定精确清单、--source-review 指定原源片审查记录。
 
-代码纸剧场的 `--plan` 可以是 `project.json`，但 `--master` 必须来自该项目的 `out/current.json`；`--delivery` 必须是内部 `deliveries/<series>/<episode>/manifest.json` 文件。预检成功只证明当前性、引用和字节一致，不批准连续动态、完整听感、医学质量或公开发布。全季交付后的逐集审计、归档路径和文档回读见[全季交付回读与经验沉淀](../runtime/workbench/docs/25_全季交付回读与经验沉淀.md)。
+代码纸剧场的 `--plan` 可以是 `project.json`，但 `--master` 必须来自该项目的 `out/current.json`；`--delivery` 必须是内部 `deliveries/<series>/<episode>/manifest.json` 文件。预检成功只证明当前性、引用和字节一致，不批准连续动态、完整听感、医学质量或公开发布。全季交付后的逐集审计、归档路径和文档回读见[全季交付回读与经验沉淀](medical-sop/25_全季交付回读与经验沉淀.md)。
 
 预检核对集号、实际路径、镜头区间、母版复制字节、可用时的审看记录与字幕、两份 TXT 和登记 release_catalog 全文。拒用状态优先于残留区间；源 ID 缺少真实文件映射时保留缺证据，不能猜测批准。原复核声明原样返回，不升格为新的质量批准。工具不解码成片、不判医学正确性、不授权上传；原 animation_gate、技术 QA 和专业复核仍须按任务范围执行。
 
@@ -131,7 +131,7 @@ opl workspace snapshot --workspace <workspace-id> --stage-run <stage-run-id> --j
 
 ### 制作工作台初始化
 
-按[安装与迁移](../runtime/workbench/docs/10_安装与迁移.md)初始化核心环境，并从随包 runtime/workbench/templates 复制作者、后端及系列模板。`runtime/workbench` 是通用核心来源，不含私人档案、媒体或权重；新工作区可复制核心 scripts、backends、templates、依赖清单，再登记自己的 workbench.yaml；推荐直接执行 `bash runtime/workbench/scripts/setup_workbench.sh --workspace <新建空目录>` 自动完成初始化、标准目录和依赖安装。初始化会生成 `workspace.manifest.json` 与 `WORKSPACE.md`，两者只描述目录职责，不声称质量或发布状态。
+按[安装与迁移](medical-sop/10_安装与迁移.md)初始化核心环境，并从随包 runtime/workbench/templates 复制作者、后端及系列模板。`runtime/workbench` 是通用核心来源，不含私人档案、媒体或权重；新工作区可复制核心 scripts、backends、templates、依赖清单，再登记自己的 workbench.yaml；推荐直接执行 `bash runtime/workbench/scripts/setup_workbench.sh --workspace <新建空目录>` 自动完成初始化、标准目录和依赖安装。初始化会生成 `workspace.manifest.json` 与 `WORKSPACE.md`，两者只描述目录职责，不声称质量或发布状态。
 
 已有工作区不整体覆盖。若工作区缺少新目录或初始化入口，先执行：
 
@@ -148,14 +148,14 @@ python3 runtime/workbench/scripts/init_workbench.py \
 
 JS 与纸剧场统一使用随包渲染器；预览和正式编码不再因 --preview 而选择不同实现。单集默认使用 paper_project 串联实际工具，Edge 仅是联网保底。
 
-输入字段和质量边界见 [素材准入与配音基线](../runtime/workbench/docs/13_素材准入与配音基线.md)。JS 制作单以 `animation.asset_manifest` 关联清单（相对制作单目录）；`preflight-workbench` 对 JS 制作单也执行素材准入。`tone_consistency` 与 `full_listening` 分开保留，响度通过不能批准语气。
+输入字段和质量边界见 [素材准入与配音基线](medical-sop/13_素材准入与配音基线.md)。JS 制作单以 `animation.asset_manifest` 关联清单（相对制作单目录）；`preflight-workbench` 对 JS 制作单也执行素材准入。`tone_consistency` 与 `full_listening` 分开保留，响度通过不能批准语气。
 
 
 ## 模块化纸剧场入口
 
-新集复制 `runtime/workbench/templates/animation/paper_theatre`（不复制 node_modules），在单集目录运行 `npm ci && npm run build`；Node 22.18+ 或 24 可运行 `npm test`。构建是本地文件写入，npm ci 需要首次依赖下载；最终 dist/film.js 不依赖 CDN。素材和品牌仍由工作区输入。`scripts/mix_audio.py` 接收 `--project --voice --output`，可选互斥的 `--music` 或 `--music-plan`；只混合已有音轨、真实旁白侧链与事件音效，不调用 TTS。使用 `score.json` 的命名事件避免音画双份时码。构建后的 index.html 兼容已有 render_javascript_animation 入口；无需新增 OPL 动作或平行任务状态。操作细节见[模板说明](../runtime/workbench/templates/animation/paper_theatre/README.md)。
+新集复制 `runtime/workbench/templates/animation/paper_theatre`（不复制 node_modules），在单集目录运行 `npm ci && npm run build`；Node 22.18+ 或 24 可运行 `npm test`。构建是本地文件写入，npm ci 需要首次依赖下载；最终 dist/film.js 不依赖 CDN。素材和品牌仍由工作区输入。`scripts/mix_audio.py` 接收 `--project --voice --output`，可选互斥的 `--music` 或 `--music-plan`；只混合已有音轨、真实旁白侧链与事件音效，不调用 TTS。使用 `score.json` 的命名事件避免音画双份时码。构建后的 index.html 兼容已有 render_javascript_animation 入口；无需新增 OPL 动作或平行任务状态。操作细节见[模板说明](README.md)。
 
-完整操作见[单集工具与局部返修](../runtime/workbench/docs/20_纸剧场单集工具与局部返修.md)。纸剧场预检的 --plan 为 project.json，当前单集从 workbench.yaml.series 的 episodes 中发现，交付指针在 deliveries/SERIES/EPISODE.json。
+完整操作见[单集工具与局部返修](medical-sop/20_纸剧场单集工具与局部返修.md)。纸剧场预检的 --plan 为 project.json，当前单集从 workbench.yaml.series 的 episodes 中发现，交付指针在 deliveries/SERIES/EPISODE.json。
 
 `animation_lab` 是随包优先的代码动画能力入口：`list` 查询七个风格方法；`create --project <新空目录> --complete` 创建并构建原创样例、音效、预览和 MP4；失败后从 build/audio/preview/render 继续。通过 `workbench_tool.py --workspace <工作台> --name animation_lab -- ...` 调用。样例不含人物、品牌、医学解剖或旁白；实际单集继续用 `paper_project`。细节见 `runtime/workbench/docs/26_代码动画技法与风格工作流.md`。
 
@@ -167,6 +167,6 @@ JS 与纸剧场统一使用随包渲染器；预览和正式编码不再因 --pr
 
 ## 媒体文件生命周期
 
-`plan_workspace_retention` 先读取当前工程、显式保护的在制修订和独立问题引用，输出必要性清单；`apply` 校验整份选集后清理派生物，对保留项做无损压缩。规范见[媒体文件生命周期](../runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md)。当前工作台有独立实现时从其同根脚本调用；随包可通过 `workbench_tool.py --workspace <工作区> --name plan_workspace_retention -- plan --workspace <工作区> --policy <本次策略.json> --output <清单.json>` 调用。`apply --plan <清单.json> --parts review_frame audio render_temporary --output <回执.json>` 才执行写入。清单和回执不批准视觉、声音或医学质量；发布视频不重编码。
+`plan_workspace_retention` 先读取当前工程、显式保护的在制修订和独立问题引用，输出必要性清单；`apply` 校验整份选集后清理派生物，对保留项做无损压缩。规范见[媒体文件生命周期](medical-sop/50_媒体文件生命周期与存储治理规范.md)。当前工作台有独立实现时从其同根脚本调用；随包可通过 `workbench_tool.py --workspace <工作区> --name plan_workspace_retention -- plan --workspace <工作区> --policy <本次策略.json> --output <清单.json>` 调用。`apply --plan <清单.json> --parts review_frame audio render_temporary --output <回执.json>` 才执行写入。清单和回执不批准视觉、声音或医学质量；发布视频不重编码。
 
 `compact_workspace_media.py plan` 只有格式库存，不再允许直接全量 apply。恢复仍可用原库存和同目录无损回执；历史源声恢复时使用回执中的 `flac -d --keep-foreign-metadata` 命令并核对 WAV SHA。源码与随包载体通过不代表已安装插件完成更新。

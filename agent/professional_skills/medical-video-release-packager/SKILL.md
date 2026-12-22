@@ -104,3 +104,7 @@ video.mp4
 - 单集交付回读确认 `out/current.json` 与 `publish/.../video.mp4` 字节一致后，执行 `paper_project seal --apply` 转入定稿封存态（清理已定稿 `mix-history` 与无引用重图 `qa/`、无损 FLAC 归档混音与分段、库素材与成品副本写入 `storage-hydration.json` 脱水；后续任意编辑/构建/`revise` 会自动解冻还原）。未与 `publish/` 同步的在制集会被自动跳过保护。
 - 系列或批次交付结案时，运行 `project_lifecycle optimize --apply`（一键串行执行断链与常规清理、退役修订谱系归档退场、批量定稿封存、APFS CoW 物理块去重及可选 `--include-work-prune`）并运行 `plan_workspace_retention check` 确认 `status == "clean"`。规范见[媒体文件生命周期与存储治理规范](../../../docs/medical-sop/50_媒体文件生命周期与存储治理规范.md)。
 - 浏览器 CDP 无人值守上架、链式排队与存量原帖替换：外层绑定防休眠守护进程（如 `caffeinate -dimsu`），保持锁屏防遮挡自愈机制（归正可见性、自愈 `rAF` 看门狗、遮挡态瞬时关窗 CSS 与小尺寸截图合成帧泵）与批次前单窗口可视区整备，**严禁凭锁屏预检 0 次尝试退机、锁屏期严禁重启浏览器主进程或调 `Finder` AppleEvent**；发布、编辑、`repair-cover` 与回读全程强制 `foreground` 前台活动标签页；小红书短标题硬限 `<= 20` 字符并在打包入列前与全量历史台账+在途清单完成 0 撞名去重；混合队列遵循单写者「先存量原帖替换（0 新帖）、后授权新系列首发」顺序，上游波次运行或跨日配额等待期采用只读轮询上游 `publish-acceptance.json` 与目标台账数的轻量链式守卫衔接下一波（零抢锁），状态采集优先识别活跃 `publish_*.py` 执行器以将日配额等待（`-14000`）准确汇报为 `paused` 而非卡死。规范见[制作与交付运维 SOP](../../../docs/delivery-sop.md)。
+
+## 同语种字幕 100% 逐字逐词同源门禁
+
+- 交付与预检强制执行 `audit_timed_cues_and_srt_verbatim`（已内置于 `first_draft_preflight.py`、`audit-episode`、`audit_delivery_compliance` 与 `emit-vault-bundle`）：核验编译态 `score.json#cues` 与 `subtitles.srt` 同 `narration.json` 配音正文 100% 逐字逐词一致（仅粤语 `language: "yue"` 及显式 `allow_non_verbatim_cues: true` 风控合规替换豁免）。

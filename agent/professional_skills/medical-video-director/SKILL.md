@@ -140,4 +140,5 @@ JavaScript 动画先交付视觉处理稿、两张风格帧、分镜和粗动态
    - `ChecklistCard` 占比 `<= 20%`，严禁相邻两镜连用或跨镜复制文字；局部标注优先用 `drawAnchoredObjectTag` 短签引线指物；
    - 严禁 `AUTO_SUBSHOTS` 克隆 `render()` 伪造切镜；
    - `Dr.咩` 走位须覆盖 `>= 3` 种空间模式（左右走入、讲台近景、`>= 20%` `offstage` 全屏医学机制特写），启用 `puppetRig.ts` v2 目标 IK 注视与指物、双臂协同、12fps 步态与保留 `warm/focus` 眼神的分层剪纸对口型；
+   - **同语种配音字幕 100% 逐字逐词同源**：`narration.json` 中普通话配音段的 `cues` 必须与 `strip_annotations(text)` 100% 逐字一致，纯英文/外语配音段的下行 `subtext` 必须与外语配音 `text` 100% 逐词一致（严禁摘要改写、删减修饰语或 `...` 截词；超长句按词界拆多条连续字幕）。
    - 成片必须通过 `evaluate_rendered_video_50pt` 实测帧间动态与视觉密度 50 分制审计（`qa/visual_review_report.json` 绑定 `video_sha256`，废除硬编码高分）。

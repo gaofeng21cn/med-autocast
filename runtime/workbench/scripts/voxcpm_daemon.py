@@ -58,9 +58,75 @@ def _encode_wav_to_flac_bytes(wav_path: pathlib.Path) -> bytes:
     sf.write(buf, data, sr, format="FLAC", subtype="PCM_16")
     return buf.getvalue()
 
-APP = FastAPI(title="opl-voxcpm-daemon", version="1.2.0")
+import hashlib
+
+APP = FastAPI(title="opl-voxcpm-daemon", version="1.3.0")
 _GPU_TELEMETRY_LOCK = threading.Lock()
 _GPU_TELEMETRY_CACHE: dict[str, Any] = {"ts": 0.0, "owned": frozenset(), "data": None}
+_HOST_VITALS_LOCK = threading.Lock()
+_HOST_VITALS_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+_MANIFEST_HASH_LOCK = threading.Lock()
+_MANIFEST_FILE_CACHE: dict[str, tuple[int, int, str]] = {}
+
+RUNTIME_MANIFEST_FILES: tuple[str, ...] = (
+    "voxcpm_worker.py",
+    "voxcpm_daemon.py",
+    "_opl_audio_codec.py",
+    "one_take_continuity.py",
+    "chinese_prosody_lexicon.py",
+    "narration_text_guard.py",
+)
+
+
+def _fast_file_sha256(path: pathlib.Path) -> str | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = str(path)
+    with _MANIFEST_HASH_LOCK:
+        hit = _MANIFEST_FILE_CACHE.get(key)
+        if hit is not None and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+            return hit[2]
+    h = hashlib.sha256()
+    try:
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+    except OSError:
+        return None
+    dg = h.hexdigest()
+    with _MANIFEST_HASH_LOCK:
+        _MANIFEST_FILE_CACHE[key] = (st.st_mtime_ns, st.st_size, dg)
+    return dg
+
+
+def _compute_runtime_manifest(runtime_root: pathlib.Path, worker_py: pathlib.Path) -> dict[str, Any]:
+    files_sha: dict[str, str | None] = {}
+    search_dirs = [runtime_root, worker_py.parent]
+    for fname in RUNTIME_MANIFEST_FILES:
+        dg = None
+        for d in search_dirs:
+            cand = d / fname
+            if cand.is_file():
+                dg = _fast_file_sha256(cand)
+                if dg:
+                    break
+        files_sha[fname] = dg
+    anchors_sha: dict[str, str] = {}
+    if runtime_root.is_dir():
+        for wp in sorted(runtime_root.glob("*.wav")):
+            wdg = _fast_file_sha256(wp)
+            if wdg:
+                anchors_sha[wp.name] = wdg
+    agg = hashlib.sha256(
+        json.dumps({"files": files_sha, "anchors": anchors_sha}, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    return {
+        "runtime_manifest_sha256": agg,
+        "runtime_files_sha256": files_sha,
+        "anchors_sha256": anchors_sha,
+    }
 
 
 def _is_wsl2_dxg() -> bool:
@@ -72,7 +138,108 @@ def _is_wsl2_dxg() -> bool:
         return False
 
 
-def _query_gpu_telemetry(owned_pids: set[int], *, min_interval_sec: float = 25.0) -> dict[str, Any]:
+def _resolve_default_device(requested: str) -> str:
+    req = (requested or "auto").strip().lower()
+    if req and req != "auto":
+        return req
+    if sys.platform == "darwin":
+        return "mps"
+    return "cuda"
+
+
+def _query_host_vitals(min_interval_sec: float = 15.0) -> dict[str, Any]:
+    now_m = time.monotonic()
+    with _HOST_VITALS_LOCK:
+        cached = _HOST_VITALS_CACHE.get("data")
+        if isinstance(cached, dict) and (now_m - float(_HOST_VITALS_CACHE.get("ts") or 0.0)) < min_interval_sec:
+            return dict(cached)
+    load1 = 0.0
+    try:
+        load1 = round(os.getloadavg()[0], 2)
+    except OSError:
+        pass
+    mem_tot_gib = 0.0
+    mem_used_gib = 0.0
+    meminfo = pathlib.Path("/proc/meminfo")
+    if meminfo.is_file():
+        try:
+            kv: dict[str, int] = {}
+            for ln in meminfo.read_text(encoding="utf-8").splitlines():
+                if ":" in ln:
+                    k, rest = ln.split(":", 1)
+                    toks = rest.strip().split()
+                    if toks and toks[0].isdigit():
+                        kv[k.strip()] = int(toks[0])
+            tot_kb = kv.get("MemTotal", 0)
+            avail_kb = kv.get("MemAvailable", kv.get("MemFree", 0))
+            if tot_kb > 0:
+                mem_tot_gib = round(tot_kb / (1024.0 * 1024.0), 1)
+                mem_used_gib = round(max(0, tot_kb - avail_kb) / (1024.0 * 1024.0), 1)
+        except Exception:
+            pass
+    games: list[str] = []
+    idle_sec = 999999
+    if _is_wsl2_dxg():
+        cache_p = pathlib.Path("/tmp/opl_win_gaming_probe_cache.json")
+        now_t = time.time()
+        loaded_g = False
+        if cache_p.is_file():
+            try:
+                cdoc = json.loads(cache_p.read_text(encoding="utf-8"))
+                if (now_t - float(cdoc.get("ts") or 0.0)) < 60.0:
+                    idle_sec = int(cdoc.get("idle_sec", 999999))
+                    games = list(cdoc.get("games") or [])
+                    loaded_g = True
+            except Exception:
+                pass
+        if not loaded_g:
+            tl_exe = pathlib.Path("/mnt/c/Windows/System32/tasklist.exe")
+            mk = (
+                "cs2.exe", "dota2.exe", "cyberpunk2077.exe", "eldenring.exe",
+                "b1-win64-shipping.exe", "genshinimpact.exe", "starrail.exe",
+                "zenlesszonezero.exe", "wuthering waves.exe", "valorant-win64-shipping.exe",
+                "league of legends.exe", "overwatch.exe", "apex_legends.exe",
+                "helldivers2.exe", "baldur", "palworld", "monsterhunter",
+                "gtav.exe", "rdr2.exe", "forzahorizon", "tslgame.exe", "cod.exe",
+                "pathofexile", "diablo iv.exe", "marvel-win64-shipping.exe",
+                "stalker2", "civilizationvii", "kingdomcome", "playnite.fullscreenapp.exe",
+            )
+            if tl_exe.is_file():
+                try:
+                    cp_t = subprocess.run([str(tl_exe), "/FO", "CSV", "/NH"], capture_output=True, timeout=2.5, check=False)
+                    for ln in cp_t.stdout.decode("utf-8", "ignore").lower().splitlines():
+                        ps = ln.split('"')
+                        if len(ps) >= 2 and any(g in ps[1] for g in mk):
+                            games.append(ps[1])
+                except Exception:
+                    pass
+            try:
+                cache_p.write_text(json.dumps({"ts": now_t, "idle_sec": idle_sec, "games": sorted(set(games))[:4]}), encoding="utf-8")
+            except Exception:
+                pass
+    out = {
+        "cpu_load1": load1,
+        "mem_total_gib": mem_tot_gib,
+        "mem_used_gib": mem_used_gib,
+        "idle_sec": idle_sec,
+        "games": sorted(set(games))[:4],
+    }
+    with _HOST_VITALS_LOCK:
+        _HOST_VITALS_CACHE["ts"] = time.monotonic()
+        _HOST_VITALS_CACHE["data"] = dict(out)
+    return out
+
+
+def _query_gpu_telemetry(owned_pids: set[int], *, device: str = "cuda", min_interval_sec: float = 25.0) -> dict[str, Any]:
+    if device != "cuda":
+        return {
+            "gpu_name": "Apple Silicon MPS" if device == "mps" else device.upper(),
+            "temp_c": 0,
+            "total_vram_mib": 65536 if device == "mps" else 0,
+            "used_vram_mib": 0,
+            "worker_vram_mib": 0,
+            "foreign_vram_mib": 0,
+        }
     now_m = time.monotonic()
     owned_key = frozenset(owned_pids)
     with _GPU_TELEMETRY_LOCK:
@@ -142,9 +309,10 @@ def _query_gpu_telemetry(owned_pids: set[int], *, min_interval_sec: float = 25.0
 
 
 class WorkerSlot:
-    def __init__(self, slot_id: int, proc: subprocess.Popen[str]) -> None:
+    def __init__(self, slot_id: int, proc: subprocess.Popen[str], worker_sha256: str | None = None) -> None:
         self.slot_id = slot_id
         self.proc = proc
+        self.worker_sha256 = worker_sha256
         self.busy = False
         self.last_used = time.monotonic()
         self.ready_info: dict[str, Any] = {}
@@ -235,10 +403,13 @@ class WorkerPool:
         reject_foreign_vram_mib: int,
         runs_ttl_hours: float = 24.0,
         runs_max_gib: float = 4.0,
+        device: str = "cuda",
+        worker_py: pathlib.Path | None = None,
     ) -> None:
         self.runtime_root = runtime_root
         self.model_root = model_root
-        self.worker_py = runtime_root / "voxcpm_worker.py"
+        self.device = _resolve_default_device(device)
+        self.worker_py = (worker_py or (runtime_root / "voxcpm_worker.py")).resolve()
         self.venv_py = runtime_root / ".venv/bin/python"
         self.max_workers = max(1, int(max_workers))
         self.optimize = bool(optimize)
@@ -387,10 +558,11 @@ class WorkerPool:
             "--model-root",
             str(self.model_root),
             "--device",
-            "cuda",
+            self.device,
             "--optimize",
             "1" if self.optimize else "0",
         ]
+        w_sha = _fast_file_sha256(self.worker_py)
         log_path = pathlib.Path(f"/tmp/opl-voxcpm-worker-{slot_id}.log")
         log_fh = open(log_path, "ab", buffering=0)
         proc = subprocess.Popen(
@@ -406,7 +578,7 @@ class WorkerPool:
             bufsize=1,
         )
         log_fh.close()
-        slot = WorkerSlot(slot_id, proc)
+        slot = WorkerSlot(slot_id, proc, worker_sha256=w_sha)
         return slot
 
     def _wait_ready(self, slot: WorkerSlot, timeout: float = 180.0) -> None:
@@ -438,6 +610,15 @@ class WorkerPool:
         """Acquire an idle worker (spawning lazily up to `max_workers`). Returns `(slot, newly_spawned)`."""
         deadline = time.monotonic() + wait_timeout
         spawn_slot: WorkerSlot | None = None
+        cur_w_sha = _fast_file_sha256(self.worker_py)
+        stale_to_kill: list[WorkerSlot] = []
+        with self._cond:
+            for s in list(self._slots):
+                if not s.busy and cur_w_sha and s.worker_sha256 and s.worker_sha256 != cur_w_sha:
+                    stale_to_kill.append(s)
+                    self._slots.remove(s)
+        for s in stale_to_kill:
+            s.terminate(grace_sec=1.0)
         with self._cond:
             while True:
                 self._prune_dead_locked()
@@ -502,10 +683,14 @@ class WorkerPool:
             loaded = len(self._slots)
             busy = sum(1 for s in self._slots if s.busy)
             idle_s = max(0.0, time.monotonic() - self._last_activity)
-        gpu = _query_gpu_telemetry(owned)
+        gpu = _query_gpu_telemetry(owned, device=self.device)
+        vitals = _query_host_vitals()
+        manifest = _compute_runtime_manifest(self.runtime_root, self.worker_py)
         return {
             "ok": True,
+            "version": "1.3.0",
             "host": socket.gethostname(),
+            "device": self.device,
             "workers_max": self.max_workers,
             "workers_loaded": loaded,
             "workers_busy": busy,
@@ -519,6 +704,8 @@ class WorkerPool:
                 "max_gib": self.runs_max_gib,
                 **self._last_gc_report,
             },
+            **manifest,
+            **vitals,
             **gpu,
         }
 
@@ -545,7 +732,7 @@ class WorkerPool:
                     print(f"[voxcpm-daemon watchdog] idle {idle_s:.0f}s >= {self.idle_unload_sec:.0f}s; unloading VRAM", flush=True)
                     self.unload(force=False)
                     continue
-                gpu = _query_gpu_telemetry(owned)
+                gpu = _query_gpu_telemetry(owned, device=self.device)
                 if int(gpu.get("foreign_vram_mib") or 0) > self.yield_foreign_vram_mib:
                     print(f"[voxcpm-daemon watchdog] foreign VRAM {gpu['foreign_vram_mib']} MiB > {self.yield_foreign_vram_mib}; yielding GPU", flush=True)
                     self.unload(force=False)
@@ -603,7 +790,7 @@ def _synthesize_shard_sync(job: dict[str, Any], format: str) -> Response:
         raise HTTPException(status_code=503, detail=f"foreign_vram_busy({snap['foreign_vram_mib']}MiB)")
 
     # Resolve model_root / reference defaults onto daemon's local runtime_root
-    job.setdefault("device", "cuda")
+    job["device"] = POOL.device
     job.setdefault("runtime_root", str(POOL.runtime_root))
     job.setdefault("model_root", str(POOL.model_root))
     rt_prof = dict(job.get("runtime_profile") or {})
@@ -684,8 +871,11 @@ def main() -> None:
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=18940)
     ap.add_argument("--runtime-root", type=pathlib.Path, default=pathlib.Path.home() / "ai/voxcpm-remote")
-    default_w = "1" if _is_wsl2_dxg() else "2"
-    default_opt = "1"
+    ap.add_argument("--model-root", type=pathlib.Path, default=None)
+    ap.add_argument("--worker-py", type=pathlib.Path, default=None)
+    ap.add_argument("--device", default=os.environ.get("OPL_VOXCPM_DEVICE", "auto"))
+    default_w = "1" if (_is_wsl2_dxg() or sys.platform == "darwin") else "2"
+    default_opt = "0" if sys.platform == "darwin" else "1"
     ap.add_argument("--workers", type=int, default=int(os.environ.get("OPL_VOXCPM_WORKERS", default_w)))
     ap.add_argument("--optimize", type=int, default=int(os.environ.get("OPL_VOXCPM_OPTIMIZE", default_opt)))
     ap.add_argument("--idle-unload-sec", type=float, default=float(os.environ.get("OPL_VOXCPM_IDLE_UNLOAD_SEC", "180")))
@@ -704,9 +894,13 @@ def main() -> None:
             eff_workers = 1
 
     rt_root = args.runtime_root.resolve()
+    m_root = args.model_root.resolve() if args.model_root else (rt_root / "models/VoxCPM2")
+    w_py = args.worker_py.resolve() if args.worker_py else (
+        (rt_root / "voxcpm_worker.py") if (rt_root / "voxcpm_worker.py").is_file() else pathlib.Path(__file__).with_name("voxcpm_worker.py")
+    )
     POOL = WorkerPool(
         runtime_root=rt_root,
-        model_root=rt_root / "models/VoxCPM2",
+        model_root=m_root,
         max_workers=eff_workers,
         optimize=eff_opt,
         idle_unload_sec=args.idle_unload_sec,
@@ -715,6 +909,8 @@ def main() -> None:
         reject_foreign_vram_mib=args.reject_foreign_vram_mib,
         runs_ttl_hours=args.runs_ttl_hours,
         runs_max_gib=args.runs_max_gib,
+        device=args.device,
+        worker_py=w_py,
     )
 
     def _on_term(signum: int, _frame: Any) -> None:

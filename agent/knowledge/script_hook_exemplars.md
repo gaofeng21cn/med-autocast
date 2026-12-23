@@ -23,6 +23,6 @@
 1. **高创意主模型原生亲写（拒绝代码模型代笔）**：患者痛点钩子、口播脚本（`narration.json`）、五幕具象纸艺隐喻蓝图（`episode_blueprint.md`）与发布文案必须由高创意多模态主模型原生亲写；严禁将剧本与导演稿外包给保守纯编码模型（避免回退为教科书定义腔与同构三卡列表 PPT）。
 2. **三路开场择优**：动笔写完整分镜前，先写出 3 个不同切口的黄金前 3 秒（报告单惊魂排雷型、反常识生活误区型、身体微观剧场型），择一最抓耳且医学严谨的切口展开。
 3. **去书面腔与长并列术语前置切句**：单句口播控制在 `8–14` 个汉字；遇到 `、` 并列枚举的医学症状/指标/药名长串，必须在进配音前按自然语义拆成 `8–14` 字逗号短句（清零 `>20` 字无标点 `extreme_overlong_clause`，同时严禁在「的」后强插逗号产生 `的，` 裂口），禁用“值得注意的是、综上所述、换言之、进行一个……的操作”。
-4. **落盘前跨专科多音字整词注音与双端同步**：写完讲稿立即调用 `python3 runtime/workbench/scripts/check_medical_polyphones.py` 与 `narration_text_guard.py` 核验跨专科多音词整词注音（如 `<冠脉|GUAN1 MAI4>`、`<屏气|BING3 QI4>`、`<粘连|ZHAN1 LIAN2>`、`<焯水|CHAO1 SHUI3>`、`<肺栓塞|FEI4 SHUAN1 SE4>`、`<踝泵|HUAI2 BENG4>`、`<尿潴留|NIAO4 ZHU1 LIU2>`、`<枸橼酸|JU3 YUAN2 SUAN1>`、`<椎间盘|ZHUI1 JIAN1 PAN2>`、`<骨盆|GU3 PEN2>`、`<抽血|CHOU1 XUE4>`，硬拦 12 类常见错调），开配前保持 `content/` 策划稿与 `productions/*/preproduction/` 工程稿双端字节同步。
+4. **落盘前跨专科多音字整词注音与双端同步**：写完讲稿立即调用 `python3 runtime/medical_polyphones.py` 与 `narration_text_guard.py` 核验跨专科多音词整词注音（如 `<冠脉|GUAN1 MAI4>`、`<屏气|BING3 QI4>`、`<粘连|ZHAN1 LIAN2>`、`<焯水|CHAO1 SHUI3>`、`<肺栓塞|FEI4 SHUAN1 SE4>`、`<踝泵|HUAI2 BENG4>`、`<尿潴留|NIAO4 ZHU1 LIU2>`、`<枸橼酸|JU3 YUAN2 SUAN1>`、`<椎间盘|ZHUI1 JIAN1 PAN2>`、`<骨盆|GU3 PEN2>`、`<抽血|CHOU1 XUE4>`，硬拦 12 类常见错调），开配前保持 `content/` 策划稿与 `productions/*/preproduction/` 工程稿双端字节同步。
 5. **平台 `<=20` 字短标题立项期全局去重**：`06_release_catalog.yaml` 中的短标题（如 `xiaohongshu_title <= 20` 字符）在策划落盘时即与工作区全量已发布台账及在途清单做去重核验，确保跨季 0 重名，同时保留完整语义不受半词截断。
 6. **弹性素材降级**：当环境已安装外挂素材库且存在主讲人私有形象时自动绑定并校验同景比例尺与图集边界；若在纯文本/无私有立绘环境下运行，可无阻断交付完整调研讲稿、分镜脚本或通用科普视觉方案。

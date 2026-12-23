@@ -2,7 +2,7 @@
 
 输入是否为已审首帧和完整提示；任务预算是否累计；拒用源是否排除；旁白未变是否复用；媒体是否实际解码。
 
-进入实现前确认 `scale_contract` 已按当前场景生效。人物、桌椅、脚底、投影和接触物件共同变换；半身人物的裁切边界必须有桌面/椅面承托。示意层按 `scale_mode` 分类，可按解释职责用不同图解比例；纸张/屏幕容器仍按物理关系排景，不能把任何图解层当作人物尺寸依据。规则见 `runtime/workbench/docs/49_示意图分类与跨层排景逻辑.md`。
+进入实现前确认 `scale_contract` 已按当前场景生效。人物、桌椅、脚底、投影和接触物件共同变换；半身人物的裁切边界必须有桌面/椅面承托。示意层按 `scale_mode` 分类，可按解释职责用不同图解比例；纸张/屏幕容器仍按物理关系排景，不能把任何图解层当作人物尺寸依据。规则见 `docs/medical-sop/49_示意图分类与跨层排景逻辑.md`。
 
 JS 动画的每个医学主体是否有已查看的素材、医学参考、来源和用途限制；是否通过素材准入入口；是否仍存在错误器官占位。全篇旁白是否共用同一纯净参考声线与参数，无单段突发尖声（`f0_p98_max < 295 Hz`）、无段间音高大幅跳变（`f0_med_span < 35 Hz`）、无响度突变（`rms_span <= 2.2 dB`，per-beat leveling 已启用）；字幕折行是否保持词汇完整（无 `才\n是`、`骨盆\n韧带` 跨词硬断与 `的，` 定语裂口）。听取场景接缝是否出现突然兴奋、音高或距离感变化。响度检查与 F0 守卫只辅助定位声学异常，完整语气与多音字读音审核不可被声学指标替代。
 
@@ -18,7 +18,7 @@ JS 动画的每个医学主体是否有已查看的素材、医学参考、来�
 
 混音前后重新计算当前旁白整轨与 `score.json` 的 SHA-256，并与 `mix-receipt.json` 的 `voice_sha256`/`score_sha256` 比对；任一失配都标为 `mix_lineage_mismatch`，必须重混并按新时长 retime、build、render。源轨边界扫描或 `source_timeline_bound` 通过不能替代最终 MP4 的段首听辨；每段首词、接缝和结尾都要从实际交付 MP4 音轨听辨，无听辨则保持 `final_mp4_headword`/`full_listening=pending`。
 
-透明请求不能代替实际alpha和多底色复核；环境与运动层分别判断。新工程 `init` 后、进入配音与 `retime` 前须前置同步 `preproduction/narration.json`、`project.json`（`title` 与 `beat_shots: B01..B0N -> S01..S0N`）及 `score.json`（`shots: S01..S0N` 覆盖模板占位），防止 `retime` 失配；大波次远端 GPU 批量合成配音与本地对齐混音须按逐句回执缓存两段解耦以支持超时断点续跑，且严禁静默降级至非目标 TTS 引擎。源码/素材/Score变更后的build统一经 `paper_project build` 复用工作区共享依赖池（`build.mjs` 自动跳过缺失的 `examples/action_gallery`，`Stage.load` 自动跳过 `.json` 骨架条目），不得在单集目录留存项目级 `node_modules`；沙盒试验传 `--no-register` 免改 `workbench.yaml`。当前preview实际帧（终审必为非 `--clean` 且 `primary_view === "final"`）、精确current母版及编码回执是否一致；退出码不能批准缺失输出或旧bundle。发现工程漂移修最小原因并继续独立工作，不补填动态或听辨通过。代码统计和哈希仅定位，不按分数决定合格；代表集和批量重渲染不能替代逐集复核。每集已知表意/声音缺陷不得标 passed/ready 或混入用户最新版。收尾前运行单集 `paper_project prune --apply` 清理可重建缓存并留存回执。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md` 与 `runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md`。
+透明请求不能代替实际alpha和多底色复核；环境与运动层分别判断。新工程 `init` 后、进入配音与 `retime` 前须前置同步 `preproduction/narration.json`、`project.json`（`title` 与 `beat_shots: B01..B0N -> S01..S0N`）及 `score.json`（`shots: S01..S0N` 覆盖模板占位），防止 `retime` 失配；大波次远端 GPU 批量合成配音与本地对齐混音须按逐句回执缓存两段解耦以支持超时断点续跑，且严禁静默降级至非目标 TTS 引擎。源码/素材/Score变更后的build统一经 `paper_project build` 复用工作区共享依赖池（`build.mjs` 自动跳过缺失的 `examples/action_gallery`，`Stage.load` 自动跳过 `.json` 骨架条目），不得在单集目录留存项目级 `node_modules`；沙盒试验传 `--no-register` 免改 `workbench.yaml`。当前preview实际帧（终审必为非 `--clean` 且 `primary_view === "final"`）、精确current母版及编码回执是否一致；退出码不能批准缺失输出或旧bundle。发现工程漂移修最小原因并继续独立工作，不补填动态或听辨通过。代码统计和哈希仅定位，不按分数决定合格；代表集和批量重渲染不能替代逐集复核。每集已知表意/声音缺陷不得标 passed/ready 或混入用户最新版。收尾前运行单集 `paper_project prune --apply` 清理可重建缓存并留存回执。方法见 `docs/medical-sop/39_逐集表意与段首完整性验收.md` 与 `docs/medical-sop/50_媒体文件生命周期与存储治理规范.md`。
 
 初稿语音与词法硬门禁（TTS 合成前必跑）：所有 `preproduction/narration.json` 初稿须先执行 `chinese_prosody_lexicon.py --in-place`（`polish-narration`）自动修复 `jieba`（`HMM=False`）词中错逗点（`自，己`、`的，` 定语裂口）、跨卡破词、超长双语字幕行（`normalize_timed_cues_within_limits`）并自动注入 220+ 临床/通识高危多音字与轻声标签（如 `<粘连|ZHAN1 LIAN2>`、`<咯血|KA3 XUE4>`、`<屏气|BING3 QI4>`、`<作坊|ZUO1 FANG5>`），随后必须通过 `narration_text_guard.py --strict-warnings`（`errors == 0` 且 `warnings == 0`，严禁英文 CMU `{...}` 花括号与第三方“请听原声”报幕腔）。纯外语/英文轨（`papercut_theatre_en`）须绑定同声纹外语锚点 `voice_anchor_en_v1.wav` + 尾部带空格的同语种 `prompt_text`（多语混用外语段启用 `auto_lang_continuation`），多卡并发须按整集连续分片派发，相邻句须通过 4D 连续性护栏（`df0 <= 1.9st`、`dtilt <= 3.8 dB`、`timbre_dist <= 0.32`）及 `< 4.2s` 短句有效语音段 RMS `-19.5 dBFS` 均衡；导出的 `subtitles.srt` 须通过 `zero_split_guard.py` 四层词法防断词与双模式行宽门禁（单语 `<= 21.5` 单元 / 双语 `<= 36.0 + 54.0` 单元）。
 

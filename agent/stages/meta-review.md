@@ -19,7 +19,7 @@ Meta Review 是成片交接前的跨阶段审阅层。它把当前候选、导�
 
 ## 输出
 
-逐集核对声音来源是否沿源 take、拼接轨、归一化轨、mix 和最终 MP4 保持一致，既有链路工具、ASR 或响度通过不等于听辨通过。审片未覆盖的范围保持待审；工程可复现、基本表意与声音、表现力分别判断，已知缺陷不能被包装为 ready。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
+逐集核对声音来源是否沿源 take、拼接轨、归一化轨、mix 和最终 MP4 保持一致，既有链路工具、ASR 或响度通过不等于听辨通过。审片未覆盖的范围保持待审；工程可复现、基本表意与声音、表现力分别判断，已知缺陷不能被包装为 ready。方法见 `docs/medical-sop/39_逐集表意与段首完整性验收.md`。
 
 推荐写入 `review/meta_review.json`，并携带可读的 `defect_owner_matrix` 和 `route_analysis`。这份文件解释建议的去向；终局 Attempt 的实际 Stage 转换另由 OPL `route_impact.stage_route_decision` 承载，不把运行 ABI 伪装成领域文件合同。结果可以是：
 
@@ -32,4 +32,4 @@ Meta Review 是成片交接前的跨阶段审阅层。它把当前候选、导�
 阶段提示、专业 Skill、工具和推荐产物由 `contracts/stage_capability_bundle.json` 定位。Meta Review 是一次跨阶段判断，不为自己再启动 `producer -> reviewer -> repairer -> re-reviewer` formal review 循环；常规 Stage 的质量循环仍由 OPL 按原策略执行。
 
 
-中文旁白按完整语境确定多音字和医学术语读音。配音输入可用后端原生注音，字幕保留正文；先听首句与高风险词所在整段，局部重配同步时码并复核最终混音。普通中文 ASR 同字转写、注音输入成功与响度结果不能证明实际读音。当前 `audio/pronunciation-review.json` 是听辨索引，未覆盖听辨保持待审；已明确拒用的旧音不得复用。详见 `runtime/workbench/docs/27_中文配音发音控制与听辨SOP.md`。
+中文旁白按完整语境确定多音字和医学术语读音。配音输入可用后端原生注音，字幕保留正文；先听首句与高风险词所在整段，局部重配同步时码并复核最终混音。普通中文 ASR 同字转写、注音输入成功与响度结果不能证明实际读音。当前 `audio/pronunciation-review.json` 是听辨索引，未覆盖听辨保持待审；已明确拒用的旧音不得复用。详见 `docs/medical-sop/27_中文配音发音控制与听辨SOP.md`。

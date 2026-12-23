@@ -107,7 +107,7 @@ H3按[调研策略](../../../docs/medical-sop/12_H3调研与制作策略.md)限�
 
 提高初版下限靠患者任务、联合导演稿、语境注音、首句/术语小样与代表镜头。返修用 paper_project revise 复制独立文件，不硬链接可编辑工程；只重做受影响依赖，一次正式编码与打包。 方法见[初版质量与高效返修](../../../docs/medical-sop/28_初版质量与高效返修流程.md)。
 
-批量编排默认先做代表镜头与完整代表集，消费初稿复核记录 (`../../../runtime/workbench/templates/series/08_first_draft_review.md`)的实际范围与欠项；在导演稿进入制作前运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，把程序拼片、姿态标尺、小尺寸复杂对象和动画参考接线作为初稿定位项。其他集研究、故事和独立素材继续，不把表单或预检变启动门。复用已成立技法/声线而非同一整篇镜头。源码更新后统一 paper_project build/preview/render，批次逐集回读真实帧、MP4与当前指针，保留成功产物和诊断，不凭退出码推进完成状态。新工作区自带初稿记录；既有工作区增量补缺不覆盖已有记录。
+批量编排默认先做代表镜头与完整代表集，消费初稿复核记录 (`opl-autocast/runtime/workbench/templates/series/08_first_draft_review.md`)的实际范围与欠项；在导演稿进入制作前运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，把程序拼片、姿态标尺、小尺寸复杂对象和动画参考接线作为初稿定位项。其他集研究、故事和独立素材继续，不把表单或预检变启动门。复用已成立技法/声线而非同一整篇镜头。源码更新后统一 paper_project build/preview/render，批次逐集回读真实帧、MP4与当前指针，保留成功产物和诊断，不凭退出码推进完成状态。新工作区自带初稿记录；既有工作区增量补缺不覆盖已有记录。
 
 ## 初稿质量与资产复用
 
@@ -121,7 +121,7 @@ H3按[调研策略](../../../docs/medical-sop/12_H3调研与制作策略.md)限�
 
 制作、修订收尾和清理前按[媒体文件生命周期规范](../../../docs/medical-sop/50_媒体文件生命周期与存储治理规范.md)区分**制作态过程数据**与**必存权威数据**（`working` → `sealed` → `retired`）。严禁在单集目录单独执行 `npm ci`/`npm install` 生成项目级 `node_modules`，统一通过 `paper_project build` 复用工作区共享构建依赖池（`.cache/node-deps/<fingerprint>`）；单集审看收尾运行 `paper_project prune --apply`，正式交付验收后运行 `paper_project seal --apply` 转入封存态（后续返修或构建会自动 `hydrate` 还原）；批次结束后运行 `project_lifecycle optimize --apply`（一键完成常规清理、退役修订谱系归档退场、交付备份限额裁剪、批量封存、APFS CoW 物理块去重与可选 `--include-work-prune`），并以 `plan_workspace_retention check` + `project_lifecycle report` 核对膨胀项归零。源文件、来源/许可、在制返修和问题单引用受保护；不可重建的唯一来源先保全。
 
-初稿逐集消费[重拍经验与初稿进化](../../../docs/medical-sop/50_纸剧场重拍经验与初稿进化.md)：核对相邻集实际故事、构图与事件、手物接触、现实尺度和图解层；缺失或低质量主体用 ImageGen 补透明原件，并在浅、深、彩底实际合成看边缘；去除“非真实影像”等无医学作用文字。完成后填写单集经验沉淀卡 (`../../../runtime/workbench/templates/series/09_episode_experience_note.md`)，把真实证据、可复用范围和失败条件带入下一集。
+初稿逐集消费[重拍经验与初稿进化](../../../docs/medical-sop/50_纸剧场重拍经验与初稿进化.md)：核对相邻集实际故事、构图与事件、手物接触、现实尺度和图解层；缺失或低质量主体用 ImageGen 补透明原件，并在浅、深、彩底实际合成看边缘；去除“非真实影像”等无医学作用文字。完成后填写单集经验沉淀卡 (`opl-autocast/runtime/workbench/templates/series/09_episode_experience_note.md`)，把真实证据、可复用范围和失败条件带入下一集。
 
 ## 稳健自然批次验收、修订同步与精确分层台账
 

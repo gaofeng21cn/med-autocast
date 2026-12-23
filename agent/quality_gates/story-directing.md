@@ -2,7 +2,7 @@
 
 画面能否解释同期旁白；镜头承接是否清楚；跨集是否仅换名裁切；短片段是否造成碎镜。
 
-真实人物同场前必须有可回读的 `scale_contract`：设计身高/身体段、原图 SHA、姿态锚点和共同 `pixels_per_cm`。预检未完成时路由回素材准备或导演重排；示意层按 `scale_mode` 分类，结构示意、放大切片、数据图表和符号隐喻可以按解释任务独立定比例；`document_flat`/`screen_content` 仍要把纸张/屏幕按物理关系排景。规则见 `runtime/workbench/docs/49_示意图分类与跨层排景逻辑.md`，不作为人物标尺。
+真实人物同场前必须有可回读的 `scale_contract`：设计身高/身体段、原图 SHA、姿态锚点和共同 `pixels_per_cm`。预检未完成时路由回素材准备或导演重排；示意层按 `scale_mode` 分类，结构示意、放大切片、数据图表和符号隐喻可以按解释任务独立定比例；`document_flat`/`screen_content` 仍要把纸张/屏幕按物理关系排景。规则见 `docs/medical-sop/49_示意图分类与跨层排景逻辑.md`，不作为人物标尺。
 
 评审依据实际产物及精确版本，由 AI/领域负责人判断含义与质量。文件存在、命令成功与自动检查通过只证明对应机械条件。证据不足写 pending，拒绝的素材不得用残留区间绕过。
 
@@ -14,6 +14,6 @@
 
 检查初稿的语境读音与配音输入是否已经对应：同字异读按上下文判断，术语来源和停顿与镜头节奏一致。注意首句和已知问题词，不能以某声段含有任意标签认定全部词已覆盖；缺项回内容/导演补写，同时保留可用分镜，不作为脚本启动门。实际听到的发音另由声音 Review 判断。
 
-物件身份、核心关系、变化/结果及认知比例是否清楚，是否依赖标签把错误物件变成另一对象；长旁白是否有持续成立的画面承接。代表镜头的局部技法与整集 animatic 的叙事/邻镜/声音依据分开，代表集不豁免其他各集。旧季事实、代码分数或哈希不能批准本集故事。未覆盖范围保留待审，草稿与独立工作继续，不按表单完整性阻断。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
+物件身份、核心关系、变化/结果及认知比例是否清楚，是否依赖标签把错误物件变成另一对象；长旁白是否有持续成立的画面承接。代表镜头的局部技法与整集 animatic 的叙事/邻镜/声音依据分开，代表集不豁免其他各集。旧季事实、代码分数或哈希不能批准本集故事。未覆盖范围保留待审，草稿与独立工作继续，不按表单完整性阻断。方法见 `docs/medical-sop/39_逐集表意与段首完整性验收.md`。
 
 - **AutoCast v2 Anti-PPT Hard Gate (`anti_ppt_gate.py`)**: Enforces `preproduction/storyboard.json` (`autocast_storyboard/v2`), `depth: 'theatre'` (`<= 25%` flat), active `cameraDirector.ts` choreography (`>= 70%`), `<= 20%` `ChecklistCard` (0 consecutive, 0 duplicate labels), 10 physical paper apparatuses floor + unbounded `freeform_canvas:*` / `bespokeCanvasScenes.ts` ceiling, v2 Target-IK/walking/layered-viseme puppet acting (`>= 20%` `offstage`), and authentic pixel-measured `opl_visual_review_report/v2` (`>= 43.0/50`, `blank_strip_violations == 0`).

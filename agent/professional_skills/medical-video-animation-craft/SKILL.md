@@ -39,7 +39,7 @@ description: 把医学视频导演稿落实为可控的本地代码动画，选�
 
 先消费当前导演稿、可用素材、实际声段与本集 score；故事、医学事实与作者基线由原职责持有。实现支持导演意图，不让模块库存决定故事。默认是 Canvas 手绘拼贴纸剧场，renderer 与风格分别选择；视频模型仍只在用户显式选择时使用。
 
-读 [代码动画技法与风格工作流](../../../docs/medical-sop/26_代码动画技法与风格工作流.md)，按本次选定风格加载 风格目录 (`../../../runtime/workbench/templates/animation/styles/index.json`) 中的 STYLE.md。它说明材质、动作、镜头、声音与失败模式；样例故事只用于看技法。新风格允许自由设计，现有七种研究不代表穷尽风格或医学生产资格。
+读 [代码动画技法与风格工作流](../../../docs/medical-sop/26_代码动画技法与风格工作流.md)，按本次选定风格加载 风格目录 (`opl-autocast/runtime/workbench/templates/animation/styles/index.json`) 中的 STYLE.md。它说明材质、动作、镜头、声音与失败模式；样例故事只用于看技法。新风格允许自由设计，现有七种研究不代表穷尽风格或医学生产资格。
 
 先把一个最有解释力的镜头做成真实风格帧与短动作，现场看原尺寸，再逐镜扩展。路径绘制用 `kit/paths.ts` 的 measurePath/trace/pointAt，镜头/物件轨道用 `kit/tracks.ts`；接触后的 settle 衰减到静止。纸材、透明叠色、网点和固定件用 `kit/materials.ts`，或直接自定义 Canvas。对象可以 on-twos，镜头和声音保留主时钟；不为风格感持续抖动所有层。
 

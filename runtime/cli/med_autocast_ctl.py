@@ -19,7 +19,10 @@ def main(argv: list[str] | None = None) -> int:
     ctl = engine_root / "runtime/cli/opl_autocast_ctl.py"
     raw_args = list(sys.argv[1:] if argv is None else argv)
     env = dict(os.environ)
+    env["OPL_DOMAIN_PACK"] = str(DOMAIN_PACK_JSON)
     env["OPL_DOMAIN_PACK_PATH"] = str(DOMAIN_PACK_JSON)
+    env.setdefault("OPL_PACKAGE_ID", "med-autocast")
+    env.setdefault("OPL_EXPECTED_PACKAGE_ID", "med-autocast")
     timeout_s = max(30, int(os.environ.get("OPL_CTL_TIMEOUT_SEC", "3600")))
     cp = subprocess.run([sys.executable, str(ctl), *raw_args], env=env, timeout=timeout_s, check=False)
     return int(cp.returncode)

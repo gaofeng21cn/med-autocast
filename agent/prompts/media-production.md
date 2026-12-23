@@ -1,14 +1,14 @@
 # 媒体制作与剪辑
 
-回读构建结果中的 `interaction_source`，按镜号验证脚底、椅面、手物接触和层序。纸面完全露出再显示要读的字，笔尖、笔尾与字幕一起检查。 方法见 `runtime/workbench/docs/45_初稿质量经验与前置检查.md`。
+回读构建结果中的 `interaction_source`，按镜号验证脚底、椅面、手物接触和层序。纸面完全露出再显示要读的字，笔尖、笔尾与字幕一起检查。 方法见 `docs/medical-sop/45_初稿质量经验与前置检查.md`。
 
-实现与局部返修同时遵守 `runtime/workbench/docs/51_初稿动态表现与跨镜状态规范.md`：跨镜复现的物件/病历/药盒从单一状态真源派生状态；带质量感的位移与多目标跟随优先用 `kit/motion.ts` 的闭式弹簧 `springMove`/`springTrack`（或 `tracks.ts` 的 `ease: "spring"`），非退场让位用 `demotePose`（牢记 `occupiesSlot: true` 不抢槽），特写推近用 `focusOn` 避开字幕带，静图微动用 `gentleDrift` 避免镜尾刹停，锚点前用 `revealWindow` 严格不显形；细密纸纹放屏幕静态层不随相机缩放，整组 `scale < 1` 须验算缩放后实际字号，计数动画不闪出未核实中间医学数值；视觉接触/落定与拟音共用 `score.shots[].events` 感知打击点且关键揭示优先落在句间气口；局部修改先写明“改什么、保什么”，改动动作相位或音频偏移即失效受影响区间旧同步结论。
+实现与局部返修同时遵守 `docs/medical-sop/51_初稿动态表现与跨镜状态规范.md`：跨镜复现的物件/病历/药盒从单一状态真源派生状态；带质量感的位移与多目标跟随优先用 `kit/motion.ts` 的闭式弹簧 `springMove`/`springTrack`（或 `tracks.ts` 的 `ease: "spring"`），非退场让位用 `demotePose`（牢记 `occupiesSlot: true` 不抢槽），特写推近用 `focusOn` 避开字幕带，静图微动用 `gentleDrift` 避免镜尾刹停，锚点前用 `revealWindow` 严格不显形；细密纸纹放屏幕静态层不随相机缩放，整组 `scale < 1` 须验算缩放后实际字号，计数动画不闪出未核实中间医学数值；视觉接触/落定与拟音共用 `score.shots[].events` 感知打击点且关键揭示优先落在句间气口；局部修改先写明“改什么、保什么”，改动动作相位或音频偏移即失效受影响区间旧同步结论。
 
-新动画将导演的角色表演落实到同身份表情、视线、朝向和姿态，补真实动作中间状态、接触及停顿。已有姿态/动作取用后接入本集调用与命名事件，再看代表短动作和邻镜的脸、身体体量、脚底/椅面及手持物连续性；不把复制入库、固定立绘平移倾斜或随机微动当作转头、阅读、抬手和递接。方法见 `runtime/workbench/docs/44_人物素材与画面尺度契约.md` 的“角色表演与灵动性”。
+新动画将导演的角色表演落实到同身份表情、视线、朝向和姿态，补真实动作中间状态、接触及停顿。已有姿态/动作取用后接入本集调用与命名事件，再看代表短动作和邻镜的脸、身体体量、脚底/椅面及手持物连续性；不把复制入库、固定立绘平移倾斜或随机微动当作转头、阅读、抬手和递接。方法见 `docs/medical-sop/44_人物素材与画面尺度契约.md` 的“角色表演与灵动性”。
 
-正式动画前必须回读本集 `asset_manifest.json.scale_contract`。真实人物的标定 SHA、身体段/姿态和共同 `pixels_per_cm` 未齐时，`enforcement=required` 的单集不得进入粗动态；人物、桌椅、脚底、投影、手持物和接触层按同一组变换。半身图集的下边界必须由桌面/椅面或明确裁切承托，不能像完整人物一样落地。示意层按 `scale_mode` 分类：结构示意、放大切片、数据图表和符号隐喻可按解释职责定比例；纸张/屏幕容器仍按物理关系排景。规则见 `runtime/workbench/docs/49_示意图分类与跨层排景逻辑.md`，不参与人物身体标尺。
+正式动画前必须回读本集 `asset_manifest.json.scale_contract`。真实人物的标定 SHA、身体段/姿态和共同 `pixels_per_cm` 未齐时，`enforcement=required` 的单集不得进入粗动态；人物、桌椅、脚底、投影、手持物和接触层按同一组变换。半身图集的下边界必须由桌面/椅面或明确裁切承托，不能像完整人物一样落地。示意层按 `scale_mode` 分类：结构示意、放大切片、数据图表和符号隐喻可按解释职责定比例；纸张/屏幕容器仍按物理关系排景。规则见 `docs/medical-sop/49_示意图分类与跨层排景逻辑.md`，不参与人物身体标尺。
 
-依据观看任务安排主焦点、支持组和背景；复杂核心用近景或拆解，小图采用简单轮廓或已解释归档图。完整人物替换后共同重排椅面、投影、接触层与道具，不沿用旧纸偶原点或残留手片；在原尺寸、手机宽预览、动作极值与邻镜中复核。方法见 `runtime/workbench/docs/44_人物素材与画面尺度契约.md`。
+依据观看任务安排主焦点、支持组和背景；复杂核心用近景或拆解，小图采用简单轮廓或已解释归档图。完整人物替换后共同重排椅面、投影、接触层与道具，不沿用旧纸偶原点或残留手片；在原尺寸、手机宽预览、动作极值与邻镜中复核。方法见 `docs/medical-sop/44_人物素材与画面尺度契约.md`。
 
 正式写动画前运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，读取人物/姿态标尺、复杂对象尺寸和动画参考接线的定位报告；报告只生成候选与质量债，不把机器检查当视觉、听感、医学或发布通过。
 
@@ -28,7 +28,7 @@
 
 执行时以当前单集 `score.json` 的 `styleId` 和 `renderer` 为请求来源；workflow 或作者档案中的选择应通过 `paper_project` 的 `init` 或 `adopt` 子命令传入 `--style-id ID --renderer ID`，不写回全局作者档案。后端未激活但页面可 seek 时生成审看候选，并在回执列出请求/实际 renderer 与 `quality_debt`；不得把请求 metadata 冒充运行结果。视觉风格实现由明确的 `appliedStyleId` 和导演/视觉 Review 共同确认，代码不得给语义质量签字。
 
-品牌标记、医生形象和声线是默认首步。已有系列沿用作者档案的固定品牌露出、人物母版和声线；单集人物是否出镜由故事决定，仅用品牌标记也仍属于原系列，不记为跳过人物基线。只有用户明确放弃人物基线时才记录跳过。每集先写 `episode_blueprint`、beat grid、读取顺序和可分层透明素材计划，再写动画；编码前调用 `render_javascript_animation --preview --review-candidate` 看关键姿态、动作 strip、切点、联系表、layout 和字幕避让，返修后才导出 MP4。质量下限与迭代循环见 `runtime/workbench/docs/16_纸剧场前置策划与质量门.md`。
+品牌标记、医生形象和声线是默认首步。已有系列沿用作者档案的固定品牌露出、人物母版和声线；单集人物是否出镜由故事决定，仅用品牌标记也仍属于原系列，不记为跳过人物基线。只有用户明确放弃人物基线时才记录跳过。每集先写 `episode_blueprint`、beat grid、读取顺序和可分层透明素材计划，再写动画；编码前调用 `render_javascript_animation --preview --review-candidate` 看关键姿态、动作 strip、切点、联系表、layout 和字幕避让，返修后才导出 MP4。质量下限与迭代循环见 `docs/medical-sop/16_纸剧场前置策划与质量门.md`。
 
 逐镜实现按本集导演 `shot_recipe` 交接对象、关系、变化或稳定状态。操作/接触镜头可用 `prepare -> action -> reaction -> settle -> hold/rest` 检查因果和理解时间；静态科学关系、揭示、局部变化和生活情境按解释任务实现，不硬套动作链、动作数量、前景视差或运镜。先保证基本意思成立，再打磨表现力。预览与正式编码使用同一 score、显式时间和 seek；固定 seed 允许复现手工纹理，但不能用随机抖动补足缺失的视觉事件。沿用同一旁白时间线导出带 BGM 与无 BGM（保留必要拟音）候选，分别记录音乐来源和混音状态。
 
@@ -55,13 +55,13 @@
 
 先读 `agent/policies/production-policy.md` 的阶段映射；按 `docs/workspace-adapter.md` 选择实际工具和原输入合同。后续补充或返修从受影响职责继续，不为六阶段顺序重复制作。
 
-代码动画由 `medical-video-animation-craft` 按导演意图落实。复用 kit 的路径弧长、关键帧轨道、材质与接触动作，单集 score 仍是唯一时间事实；自定义绘制保留。先实现一个真实风格镜头，再扩展整片，音色选择与重要事件同步。`animation_lab` 是独立能力样例，不覆盖单集，不改变作者声线。方法见 `runtime/workbench/docs/26_代码动画技法与风格工作流.md`。
+代码动画由 `medical-video-animation-craft` 按导演意图落实。复用 kit 的路径弧长、关键帧轨道、材质与接触动作，单集 score 仍是唯一时间事实；自定义绘制保留。先实现一个真实风格镜头，再扩展整片，音色选择与重要事件同步。`animation_lab` 是独立能力样例，不覆盖单集，不改变作者声线。方法见 `docs/medical-sop/26_代码动画技法与风格工作流.md`。
 
 预览和正式渲染都自动运行 `audit_motion.py`，并保存 `medical_animation_runtime_receipt/v1`；动作审计的质量债不阻断候选，但必须随媒体交接传给 Visual Review，运行时回执用于确认本次代码、Score、素材、旁白和工具版本。
 
 消费上游已注音的配音稿；启动推理前核对实际模型词表，记录请求 tts_text 与实际 model_text。独立返修只重配命中段，retime 保留字幕语义断句。调用已登记 audit_pronunciation 定位逐词覆盖及 build_no_music_mix 导出无BGM候选，不将机器定位当成发音通过。
 
-可运动单件检查真实 alpha 与多底色边缘，区分假棋盘、全不透明背景、破洞及光晕；环境板可以不透明。源码、素材、Score/品牌变更后调用 paper_project build，再 preview 受影响窗口及邻镜，最后 render。回读本次 preview.json/实际帧和 out/current.json 指向的媒体及回执，退出码不证明画面或MP4已产生。模型词表先在首句/高风险整段小样验证，保留 tts_text/model_text；听辨仍单列。过期构建先修复，其他可消费工作继续，不沿用旧 bundle、不静默换声线。逐集看当前画面与同期旁白，代码统计只定位，不按分数决定合格或重写，代表集不替代其他集。每集保留问题时码、真实改变、修后候选和实际复核范围；已知表意或声音缺陷继续返修，不标 passed/ready 或混入用户最新版。方法见 `runtime/workbench/docs/39_逐集表意与段首完整性验收.md`。
+可运动单件检查真实 alpha 与多底色边缘，区分假棋盘、全不透明背景、破洞及光晕；环境板可以不透明。源码、素材、Score/品牌变更后调用 paper_project build，再 preview 受影响窗口及邻镜，最后 render。回读本次 preview.json/实际帧和 out/current.json 指向的媒体及回执，退出码不证明画面或MP4已产生。模型词表先在首句/高风险整段小样验证，保留 tts_text/model_text；听辨仍单列。过期构建先修复，其他可消费工作继续，不沿用旧 bundle、不静默换声线。逐集看当前画面与同期旁白，代码统计只定位，不按分数决定合格或重写，代表集不替代其他集。每集保留问题时码、真实改变、修后候选和实际复核范围；已知表意或声音缺陷继续返修，不标 passed/ready 或混入用户最新版。方法见 `docs/medical-sop/39_逐集表意与段首完整性验收.md`。
 
 
 独立 `mac-media-assets` 是默认发现入口。动画制作先用 native `assets --library external --animation-reference --query <动作或视觉锚点>` 得到按可运行动作、代码组件、分层部件和环境排序的候选，再实际查看 `resolved_payloads` 的原图/动作与本库 Skill。它只提供可复用下限，`creative_ceiling=open`；按本集故事决定复用、适配、另找合法素材或 ImageGen 新创，不设复用率，也不让已有素材决定故事、构图、风格、镜头数或新效果。库缺失、无匹配或旧素材不合适时继续新创与其他工作，质量债随交接保留。实际取用用 `media_asset_library use --project <单集路径> --id <精确外库ID>`；取用动作/代码包后检查项目 `animation_references[]`，再沿用工作台版本包与 uses，复制后当前镜头重新审查；作者范围仍按作者档案约束。安装/发现方法见 `docs/media-assets-integration.md`。
@@ -70,9 +70,9 @@
 
 ### 长批次恢复与初稿证据
 
-五小时级全季优化按单集保存 `retime/build/preview/mix/render/package` 回执和当前 Score/MP4 指针。中断后先读最近完整回执、当前 `out/current.json`、mix lineage 与 publish manifest，从最深未完成阶段继续；不重复生成已经绑定的旁白，不用旧目录或修改时间猜当前版本。第一次 animatic 后查看实际动作，再决定本集如何继续；resolve_motion_audit 仅只读汇集声明。按 runtime/workbench/docs/42_paper-collage-mv制作方法适配.md 先做道具各状态与局部完整小戏，用接触锚点、不同缓动和停顿落实导演；不靠字段/动作量清零扩展全季。
+五小时级全季优化按单集保存 `retime/build/preview/mix/render/package` 回执和当前 Score/MP4 指针。中断后先读最近完整回执、当前 `out/current.json`、mix lineage 与 publish manifest，从最深未完成阶段继续；不重复生成已经绑定的旁白，不用旧目录或修改时间猜当前版本。第一次 animatic 后查看实际动作，再决定本集如何继续；resolve_motion_audit 仅只读汇集声明。按 docs/medical-sop/42_paper-collage-mv制作方法适配.md 先做道具各状态与局部完整小戏，用接触锚点、不同缓动和停顿落实导演；不靠字段/动作量清零扩展全季。
 
-构建统一通过 `paper_project build` 使用工作区共享构建依赖池（`.cache/node-deps/<fingerprint>`），禁止在单集或修订目录单独运行 `npm ci` / `npm install` 生成项目级 `node_modules`。本阶段结束或切换修订时按 `runtime/workbench/docs/50_媒体文件生命周期与存储治理规范.md` 运行单集 `paper_project prune --apply`（或 `plan_workspace_retention`）判断文件必要性，保全当前输入和真实审核引用，仅对保留项无损压缩，清理项目级 `node_modules`、渲染暂存与可重建中间物并留下回执。
+构建统一通过 `paper_project build` 使用工作区共享构建依赖池（`.cache/node-deps/<fingerprint>`），禁止在单集或修订目录单独运行 `npm ci` / `npm install` 生成项目级 `node_modules`。本阶段结束或切换修订时按 `docs/medical-sop/50_媒体文件生命周期与存储治理规范.md` 运行单集 `paper_project prune --apply`（或 `plan_workspace_retention`）判断文件必要性，保全当前输入和真实审核引用，仅对保留项无损压缩，清理项目级 `node_modules`、渲染暂存与可重建中间物并留下回执。
 
 
 ## AutoCast v2 2.5D 景深运镜、二代骨骼表演与编译前置拦截（2026-12）

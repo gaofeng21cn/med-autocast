@@ -101,6 +101,91 @@ class MedicalDomainPackTests(unittest.TestCase):
             self.assertEqual(cov_res["cover_dimensions"], [1440, 1080])
             self.assertEqual(len(cov_res["cover_sha256"]), 64)
 
+            cov_env_p = td_p / "clinical_cover_env.jpg"
+            cp_cov_env = subprocess.run(
+                [
+                    sys.executable,
+                    str(ctl),
+                    "compose-cover",
+                    "--series-id",
+                    "med_cardio_s01",
+                    "--episode-id",
+                    "01_bp",
+                    "--series-title",
+                    "心血管循证科普",
+                    "--number",
+                    "1",
+                    "--xhs-title",
+                    "清晨血压为什么高",
+                    "--output",
+                    str(cov_env_p),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            cov_env_res = json.loads(cp_cov_env.stdout)
+            self.assertEqual(cov_env_res["domain_pack_id"], "medical")
+
+    def test_engine_locator_versioned_store_and_env_priority(self) -> None:
+        from unittest import mock
+        import _engine_locator as el
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            fake_home = root / "home"
+            fake_home.mkdir()
+            mac_ver = root / "packages/med-autocast/0.14.0"
+            eng_old = root / "packages/opl-autocast/0.5.0"
+            eng_new = root / "packages/opl-autocast/0.10.0"
+            eng_override = root / "override/opl-autocast"
+            for eng in (eng_old, eng_new, eng_override):
+                (eng / "runtime/native_helpers").mkdir(parents=True)
+                (eng / "opl-package.json").write_text("{}", encoding="utf-8")
+                (eng / "runtime/native_helpers/app_contribution.py").write_text("", encoding="utf-8")
+            mac_ver.mkdir(parents=True)
+
+            base_env = {
+                k: v for k, v in os.environ.items()
+                if k not in {
+                    "OPL_AUTOCAST_ROOT",
+                    "OPL_DEP_ROOT_OPL_AUTOCAST",
+                    "OPL_PACKAGE_ROOTS_JSON",
+                    "OPL_PACKAGES_ROOT",
+                    "OPL_STATE_DIR",
+                    "OPL_DATA_DIR",
+                    "OPL_FULL_RUNTIME_HOME",
+                }
+            }
+            with (
+                mock.patch.object(el, "PACK_ROOT", mac_ver),
+                mock.patch.object(Path, "home", return_value=fake_home),
+                mock.patch.dict(os.environ, base_env, clear=True),
+            ):
+                self.assertEqual(el.resolve_autocast_engine_root(), eng_new.resolve())
+
+            with (
+                mock.patch.object(el, "PACK_ROOT", mac_ver),
+                mock.patch.object(Path, "home", return_value=fake_home),
+                mock.patch.dict(
+                    os.environ,
+                    {**base_env, "OPL_PACKAGE_ROOTS_JSON": json.dumps({"opl-autocast": str(eng_override)})},
+                    clear=True,
+                ),
+            ):
+                self.assertEqual(el.resolve_autocast_engine_root(), eng_override.resolve())
+
+            with (
+                mock.patch.object(el, "PACK_ROOT", mac_ver),
+                mock.patch.object(Path, "home", return_value=fake_home),
+                mock.patch.dict(
+                    os.environ,
+                    {**base_env, "OPL_DEP_ROOT_OPL_AUTOCAST": str(eng_old)},
+                    clear=True,
+                ),
+            ):
+                self.assertEqual(el.resolve_autocast_engine_root(), eng_old.resolve())
+
     def test_miniapp_app_contribution_delegation_preserves_med_autocast_namespace(self) -> None:
         with tempfile.TemporaryDirectory() as ws:
             ws_p = Path(ws)

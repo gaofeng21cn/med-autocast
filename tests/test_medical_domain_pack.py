@@ -229,5 +229,21 @@ class MedicalDomainPackTests(unittest.TestCase):
             )
 
 
+    def test_retired_clones_absent_and_mcp_launcher_delegates_to_engine_bundle(self) -> None:
+        for retired in (
+            "media-review",
+            "contracts/animation_style_registry.json",
+            "contracts/workflow.input.schema.json",
+            "contracts/workflow.output.schema.json",
+            "scripts/verify_media.py",
+        ):
+            self.assertFalse((REPO_ROOT / retired).exists(), retired)
+
+        launcher = REPO_ROOT / "bin/med-autocast-media-review-mcp"
+        self.assertTrue(launcher.is_file() and os.access(launcher, os.X_OK))
+        engine_root = resolve_autocast_engine_root()
+        self.assertTrue((engine_root / "media-review/server.bundle.mjs").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

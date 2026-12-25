@@ -5,14 +5,31 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)"
 export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME}/.bun/bin:${HOME}/.local/bin:${PATH:-/usr/bin:/bin}"
 
-BUNDLE="${REPO_ROOT}/media-review/server.bundle.mjs"
+export OPL_MEDIA_REVIEW_PACKAGE_ID="${OPL_MEDIA_REVIEW_PACKAGE_ID:-med-autocast}"
+export OPL_MEDIA_REVIEW_BRAND="${OPL_MEDIA_REVIEW_BRAND:-Med Auto Cast}"
+export OPL_MEDIA_REVIEW_PACKAGE_ROOT="${OPL_MEDIA_REVIEW_PACKAGE_ROOT:-${REPO_ROOT}}"
+
+BUNDLE=""
 if [ "$#" -gt 0 ]; then
   case "$1" in
-    *server.bundle.mjs)
-      BUNDLE="$1"
+    *server.bundle.mjs|*server.mjs)
+      if [ -f "$1" ]; then
+        BUNDLE="$1"
+      fi
       shift
       ;;
   esac
+fi
+
+if [ -z "${BUNDLE}" ]; then
+  PY_BIN="${PYTHON_BIN:-python3}"
+  ENGINE_ROOT="$("${PY_BIN}" -c 'import sys; sys.path.insert(0, sys.argv[1]); from _engine_locator import resolve_autocast_engine_root; print(resolve_autocast_engine_root())' "${REPO_ROOT}/runtime/native_helpers")"
+  BUNDLE="${ENGINE_ROOT}/media-review/server.bundle.mjs"
+fi
+
+if [ ! -f "${BUNDLE}" ]; then
+  echo "med-autocast media-review MCP error: opl-autocast bundle not found at ${BUNDLE}" >&2
+  exit 1
 fi
 
 for nd in \

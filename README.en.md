@@ -40,7 +40,7 @@ MAC starts with the audience’s question. It gathers medical evidence, shapes t
 
 A series can reuse its approved author style, voice, and assets. If only a few shots need revision, MAC can work from the existing version and reuse the parts you already approved. The production record also lets you pick up after an interruption.
 
-When it is time to review, you get the video, subtitles, publication copy, and any outstanding review items together. Approved assets and methods can serve the next episode or a revision of an older one. [Production workflow](agent/policies/production-policy.md) · [Animation techniques](runtime/workbench/docs/26_代码动画技法与风格工作流.md)
+When it is time to review, you get the video, subtitles, publication copy, and any outstanding review items together. Approved assets and methods can serve the next episode or a revision of an older one. [Production workflow](agent/policies/production-policy.md) · `Animation techniques`
 
 With authorized reference audio, VoxCPM2 can synthesize conversational narration with natural emphasis and pauses. Large batches can be offloaded to a configured remote CUDA GPU. [Narration and media backends](agent/professional_skills/medical-video-backends/SKILL.md)
 
@@ -60,7 +60,7 @@ A standard MAC installation uses the companion library to find reusable paper el
 - [Production workflow](agent/policies/production-policy.md): from topics and scripts to video handoff.
 - [Production & delivery operations](docs/delivery-sop.md): media backends, audiovisual review, interruption recovery, and delivery.
 - [Media library & keyframe library](docs/media-assets-integration.md#工作区关键帧参考库): integrating `mac-media-assets` and curating reusable keyframes.
-- [Reusable animation elements](runtime/workbench/docs/23_可复用素材保管与策展.md): preserve cutouts, environments, components, motion, and audio, and adopt exact versions in new episodes.
+- `Reusable animation elements`: preserve cutouts, environments, components, motion, and audio, and adopt exact versions in new episodes.
 - [Current capabilities and validation](docs/status.md): what has been verified and which evaluations remain outstanding.
 
 For development and maintenance, see [AGENTS.md](AGENTS.md), [Architecture & Decisions](docs/architecture.md), and [Workspace & Contract Adapter](docs/workspace-adapter.md).

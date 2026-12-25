@@ -1,13 +1,13 @@
 [project]
 name = "med-autocast-helpers"
-version = "0.14.2"
+version = "0.15.0"
 description = "Med Auto Cast read-only workspace and delivery helpers"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6,<7"]
 
 [project.optional-dependencies]
 workbench = [
-    "Pillow>=10,<13",
+    "Pillow>=10",
     "pysubs2>=1.7,<2",
     "pyloudnorm>=0.1.1,<1",
     "soundfile>=0.12,<1",

@@ -45,7 +45,10 @@ assert (R / provides["domain_pack_ref"]).is_file()
 assert (R / provides["agent"]["stages_ref"]).is_file()
 assert (R / provides["skills"][0]["path"] / "SKILL.md").is_file()
 assert (R / provides["contribution_handler"]["argv"][1]).is_file()
-assert (R / provides["mcp_servers"][0]["args"][0]).is_file()
+assert (R / provides["mcp_servers"][0]["command"]).is_file()
+assert provides["mcp_servers"][0].get("args", []) == []
+assert not (R / "media-review").exists(), "med-autocast must delegate media-review to opl-autocast SSOT"
+assert not (R / "contracts/animation_style_registry.json").exists()
 
 for directory in ["agent/professional_skills", "docs"]:
     for p in (R / directory).rglob("*.md"):

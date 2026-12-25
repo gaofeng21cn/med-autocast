@@ -40,7 +40,7 @@ Med Auto Cast 帮医生、健康教育工作者和创作者把一个患者关心
 
 同一系列沿用确认过的作者风格、声音和素材。只需要修某几个镜头时，可以从原版本继续，复用已经确认的内容。中断后也可以从已有制作记录接着做。
 
-审看时你能同时拿到成片、字幕、发布文案和待复核项。认可的素材与制作方法可以留给下一集，或用来修订已经做过的作品。[制作流程](agent/policies/production-policy.md) · [动画技法](runtime/workbench/docs/26_代码动画技法与风格工作流.md)
+审看时你能同时拿到成片、字幕、发布文案和待复核项。认可的素材与制作方法可以留给下一集，或用来修订已经做过的作品。[制作流程](agent/policies/production-policy.md) · `动画技法`
 
 使用授权参考音频时，VoxCPM2 可合成带自然重音和停连的口语旁白。大批量合成可卸载到已配置的远端 CUDA GPU（GPU Offload）。[旁白与媒体后端](agent/professional_skills/medical-video-backends/SKILL.md)
 
@@ -60,7 +60,7 @@ MAC 会随标准安装使用配套素材库，查找可复用的纸件、背景�
 - [制作流程](agent/policies/production-policy.md)：从选题、脚本到成片交付。
 - [制作与交付运维](docs/delivery-sop.md)：媒体后端、视听复核、中断恢复与双平台交付。
 - [关键帧与外挂素材库](docs/media-assets-integration.md#工作区关键帧参考库)：如何接入 `mac-media-assets` 及沉淀关键帧参考库。
-- [可复用动画素材](runtime/workbench/docs/23_可复用素材保管与策展.md)：保管透明纸件、环境、组件、动作和声音，跨集采用精确版本。
+- `可复用动画素材`：保管透明纸件、环境、组件、动作和声音，跨集采用精确版本。
 - [当前能力与验证范围](docs/status.md)：了解已验证的能力及仍待完成的验收。
 
 开发与维护请阅读 [AGENTS.md](AGENTS.md)、[架构、不变量与决策](docs/architecture.md) 及 [工作台与原合同接入](docs/workspace-adapter.md)。

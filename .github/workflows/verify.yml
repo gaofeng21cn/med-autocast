@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: python -m pip install pyyaml pillow
+      - run: python -m pip install pyyaml pillow numpy
       - env:
           OPL_AUTOCAST_ROOT: ${{ github.workspace }}/.ci-deps/opl-autocast
           OPL_FRAMEWORK_PYTHON_ROOT: ${{ github.workspace }}/.ci-deps/framework/python

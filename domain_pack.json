@@ -21,10 +21,11 @@
     ]
   },
   "sound_palette": {
-    "preferred_voice_profile": "dr_mie_warm_clinical_v4",
-    "reference_audio": "assets/authors/dr_mie/voice_reference_clean_10s.wav",
-    "cfg_value": 1.95,
-    "loudness_lufs": -16.0,
+    "preferred_voice_profile": "dr_mie_breeze_v3",
+    "reference_audio": "assets/authors/dr_mie/breeze_dr_mie_02_explainer_clean.wav",
+    "backend": "breeze_tts_2",
+    "voice_engine": "3.0.0",
+    "loudness_lufs": -16.5,
     "gap_seconds": 0.26
   },
   "asset_library": {

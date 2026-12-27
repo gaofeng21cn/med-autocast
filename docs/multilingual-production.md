@@ -1,6 +1,6 @@
 # 多语种配音、选择性双语字幕与零溢出舞台排版规范 (`multilingual-production.md`)
 
-本规范沉淀自 `VoxCPM2 (v2.0.3)` 与 `2.5D 立体剪纸剧场 (papercut_theatre)` 在纯英文双语版（全英文口播 + 中英双字幕）及中外语混用版（中文主讲 + 原地外语代码切换）中的实测声学与视觉工程基线，统一适用于 `opl-autocast`、`med-autocast` 与各科普制作工作台。
+本规范沉淀自 `Breeze TTS 2 (voice_engine: 3.0.0)` 与 `2.5D 立体剪纸剧场 (papercut_theatre)` 在纯英文双语版（全英文口播 + 中英双字幕）及中外语混用版（中文主讲 + 原地外语代码切换）中的实测声学与视觉工程基线，统一适用于 `opl-autocast`、`med-autocast` 与各科普制作工作台。
 
 ## 一、两种标准多语种节目形态、同语种 100% 逐字同源铁律与字幕分级
 
@@ -16,18 +16,18 @@
 2. **中文主讲 + 外语混用模式（面向中文受众的第一人称语码切换科普，如 `language: "zh-it"` / `"zh-en"` / 30 语语言人类学）**
    - **选择性双语字幕 + 中文段/外语段双端 100% 逐字逐词忠实**：面向母语为中文的观众时，普通中文讲解句段（`lang: "zh"`）**不配置 `subtext`**，保持清爽利落的单行 `38px` 大字号中文字幕（严格 `<= 20` 汉字 / `21.5` 宽度单元），且**所有 `cues` 拼接后必须与该段中文配音 `text` 100% 逐字一致**；**仅在主讲人切入外语示范句段**（`lang: "it"` / `"en"` / `"fr"` / `"ru"` / `"el"` 等）启用上下双层双语字幕（上行中文释义 + **下行 100% 逐词忠实于外语配音 `text` 的外语原文**）。
    - **句内分语种独立合成拼接（`segments` + `intra_gap_seconds: 0.14`）**：在 `narration.json` 的同一声段内通过 `segments` 数组拆分中文引语与外语示范句，分别指定各自语种的 `lang` 与 `direction`，由 `render_narration.py` 独立合成并按逐子段响度均衡与 `140ms` 自然气口无损拼接，输出精确 `segment_timings` 驱动单/双语字幕帧级切换。
-   - **第一人称多语主讲人人设铁律（严禁“请听原声 / 先听某语”第三方报幕腔）**：由于 `VoxCPM2` 全程以 UP 主同一声纹跨语种发声，所有外语示范句在听感上均为主讲人本人信手拈来的多语表达。旁白正文（`text` / `tts_text`）、烧录字幕（`cues` / `caption_text` / `bilingual_cues`）及平台发布文案（`06_release_catalog.yaml`）**严禁使用“请听原声 / X语原声 / 母语原声 / 纪录片原声 / 先听X语怎么说”等暗示播放外部无来源录音的播音报幕措辞**（由 `narration_text_guard.py` 静态拦截），统一采用自然第一人称语码切换（如“在西班牙语里，至今保留着响亮的词首鼻音：……”、“用韩语直接读出这句话，就能体会它的仿生设计：……”，文案统一表述为“全英文主讲 + 中英双语字幕”或“中文结合X语多语主讲”）。
+   - **第一人称多语主讲人人设铁律（严禁“请听原声 / 先听某语”第三方报幕腔）**：由于 `Breeze TTS 2` 全程以 UP 主同一声纹跨语种发声，所有外语示范句在听感上均为主讲人本人信手拈来的多语表达。旁白正文（`text` / `tts_text`）、烧录字幕（`cues` / `caption_text` / `bilingual_cues`）及平台发布文案（`06_release_catalog.yaml`）**严禁使用“请听原声 / X语原声 / 母语原声 / 纪录片原声 / 先听X语怎么说”等暗示播放外部无来源录音的播音报幕措辞**（由 `narration_text_guard.py` 静态拦截），统一采用自然第一人称语码切换（如“在西班牙语里，至今保留着响亮的词首鼻音：……”、“用韩语直接读出这句话，就能体会它的仿生设计：……”，文案统一表述为“全英文主讲 + 中英双语字幕”或“中文结合X语多语主讲”）。
 
-## 二、`VoxCPM2` 跨语种声纹克隆、同语种声学锚定与音素控制硬规律
+## 二、`Breeze TTS 2` 跨语种声纹克隆、两轮品牌锚定与同音字编译硬规律
 
-1. **跨语种隔离中文 `prompt_text` + 同语种 `ref_continuation` 声学锚定锁死**：
-   - 在 `voxcpm_worker.py` 中，非空 `prompt_text` 会激活“参考声纹 + 声学前缀续写模式（`ref_continuation`）”。若用中文 `prompt_text` 续写英文或意大利语，会导致中式韵律串扰；但若完全置空目标语 `prompt_text`，退化为孤立 `reference` 模式逐句重采样，又会导致相邻英文句子在声道共鸣、基频高度与语速上出现跨句突变。
-   - **双层锁死机制**：
-     1. `render_narration.py` 通过 `prompt_matches_language` 精准隔离跨语种串扰（英文轨自动清空中文 `prompt_text`，但**完整保留** `papercut_theatre_en` 注册的英文同声纹锚点音频 `voice_anchor_en_v1.wav` 及其英文 `prompt_text`）；同时 `voxcpm_worker.py` 自动为拉丁/外语 `prompt_text` 补齐尾部词界空格 `" "`，防止 `prompt_text + target_text` 拼接粘连词首。
-     2. 对于未显式配置目标语锚点音频的多语混用子声段（如法语、西语、韩语、德语等），`voxcpm_worker.py` 自动启用 `auto_lang_continuation`：将该语种首个通过声学护栏的自然句通过 `merge_prompt_cache` 升级为同语种动态 `ref_continuation` 锚点，使后续同语种句段全程锁定同一共鸣腔体与语速。
-     3. 远端多卡/双进程并发合成（如 RTX 4090 双分片）必须按**整集连续分片**派发，严禁将同一集或同一幕的 `s1/s2` 奇偶交错拆分至不同 worker 进程。
-2. **彻底下线英文 CMU 音素花括号（`{...}` 仅限中文带调拼音）**：
-   - 实测听辨证实：`VoxCPM2` 原生 `{...}` 音素标记**仅支持小写带调汉语拼音**（如 `<还|HAI2>` → `{hai2}`、`<拓片|TA4 PIAN4>` → `{ta4}{pian4}`），传入英文 CMU ARPAbet（如 `{HH AH0 L OW1}`）会导致严重乱码吞音。`render_narration.py` 已在合成前静态拦截任何非拼音花括号注音。
+1. **跨语种参考隔离 + `two_turn_anchor_pair` 声学锚定锁死**：
+   - 在 `tts_worker.py` 中，中文/粤语推理固定锁定 `cfg=1.0`（禁止传 `cfg>1.0` 造成粤语与中文破音），纯英文采用 `cfg=4.0`。`Dr.咩` 等双语品牌词保留原文，由 `two_turn_anchor_pair` / `brand_anchor_pair` 两轮同风格 48 kHz 锚点对锁死发音，禁止退回单锚点覆盖或旧 `{D AA1 K T ER0}` 花括号。
+   - **锁死机制**：
+     1. `render_narration.py` 在 `cross_lingual_edit` 模式下保留中文 `prompt_text`，在纯英文轨下按锚点语言匹配避免中文韵律串扰；`tts_worker.py` 统一输出 `24 kHz -> 48 kHz` 高阶 `resample_poly` 重采样波形。
+     2. 实测多语混用（FR/ES/IT/DE/NL/RU/EL）在 Breeze TTS 2 上存在非中英文外语发音混淆（Whisper 评估确认），历史 `polyglot_*` 剧集不建议整集盲目用 Breeze TTS 2 重配外语示范句，应保留原音轨或仅替换中文串场段。
+     3. 远端双卡并发合成（WS-4090 + WS-3090，各 `workers=1, max_batch_size=24`）按**整集连续分片**派发，严禁将同一集或同一幕的 `s1/s2` 奇偶交错拆分至不同 worker 进程。
+2. **彻底下线花括号音素语法（改用 `breeze_homophone_compiler.py` 同音字编译）**：
+   - `Breeze TTS 2` 不解析 `{...}` 拼音或英文 CMU ARPAbet 花括号；所有高风险医学与台湾腔易偏音词由 `breeze_homophone_compiler.py` 编译为精准单读音简体同音字（同时在 `normalize_legacy_annotations()` 内兼容历史 `<词|PINYIN>` 自动映射），`render_narration.py` 在合成前静态拦截任何残留花括号注音。
 3. **规避单裸词英语化、句首软辅音截切与短句响度跳变**：
    - 夹在中文句子里的孤立单个拉丁裸词会被前端默认按英语拼读；需地道发声的非英语外语词汇应携带原语种冠词或完整短语形态放入独立外语 `segment` 合成。
    - `trim_waveform_breath_edges` 统一保留 `pre_cushion_ms = 105`、`post_cushion_ms = 145` 与 `20ms` 余弦淡出；`audio_baseline.py` `level_beat()` 对 `< 4.2s` 短子句自动切换有效语音段 RMS 均衡（`-19.5 dBFS` 对应 `-16 LUFS`），消除 `ebur128` 短窗门限失稳导致的跨句音量突变。

@@ -17,17 +17,19 @@ from _engine_locator import activate_medical_domain_env  # noqa: E402
 
 def scan_narration_polyphones(text: str) -> dict[str, Any]:
     activate_medical_domain_env()
+    from breeze_homophone_compiler import HOMOPHONE_LEXICON
     from chinese_prosody_lexicon import POLYPHONE_LEXICON
 
     hits: list[dict[str, Any]] = []
     for line_no, line in enumerate(text.splitlines(), 1):
         for phrase, (py, _tchar, auto_tier1, note) in POLYPHONE_LEXICON.items():
             if phrase in line:
+                rep_info = HOMOPHONE_LEXICON.get(phrase)
                 hits.append({
                     "line": line_no,
                     "phrase": phrase,
                     "canonical_pinyin": py.lower(),
-                    "voxcpm_tag": f"<{phrase}|{py}>",
+                    "breeze_homophone": rep_info[0] if rep_info else phrase,
                     "auto_annotate_tier1": auto_tier1,
                     "note": note,
                     "context": line.strip()[:120],

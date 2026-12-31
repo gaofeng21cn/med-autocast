@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - run: uv pip install --system pyyaml pillow numpy
+      - run: uv pip install --system pyyaml pillow numpy pytest pytest-xdist
 
       - env:
           OPL_AUTOCAST_ROOT: ${{ github.workspace }}/.ci-deps/opl-autocast

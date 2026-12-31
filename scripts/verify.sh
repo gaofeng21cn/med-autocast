@@ -43,7 +43,13 @@ if [[ -z "${py_bin}" ]]; then
   fi
 fi
 
-"${py_bin}" -m unittest discover -s "${repo_dir}/tests" -v
+if "${py_bin}" -c "import pytest, xdist" >/dev/null 2>&1; then
+  "${py_bin}" -m pytest -n auto --dist loadfile -q "${repo_dir}/tests"
+elif "${py_bin}" -c "import pytest" >/dev/null 2>&1; then
+  "${py_bin}" -m pytest -q "${repo_dir}/tests"
+else
+  "${py_bin}" -m unittest discover -s "${repo_dir}/tests" -v
+fi
 "${py_bin}" "${repo_dir}/scripts/verify_contracts.py"
 if [[ "${1:-fast}" == "full" ]]; then
   [[ -n "${opl_bin}" && -x "${opl_bin}" ]] || {

@@ -6,6 +6,10 @@ requires-python = ">=3.10"
 dependencies = ["PyYAML>=6,<7"]
 
 [project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+]
 workbench = [
     "Pillow>=10",
     "pysubs2>=1.7,<2",
@@ -20,3 +24,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = [".*", ".local", ".ci-deps", ".worktrees", "node_modules", "dist", "build", "venv", ".venv"]

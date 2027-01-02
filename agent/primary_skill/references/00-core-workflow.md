@@ -26,7 +26,7 @@
 
 代码动画的初稿扩展必须先登记 `signature_shot` 并完成真实短动作；预览/渲染自动写入 `motion_audit` 与 `medical_animation_runtime_receipt/v1`。前者只提供非阻断导演质量债，后者绑定实际工具和输入指纹；两者都不能替代连续动态、听感或医学审查。详见 `docs/medical-sop/41_代码动画动作审片与运行时回执.md`。
 
-整季或大批量复核先运行 `opl-autocast/runtime/workbench/scripts/build_episode_review_queue.py` 建立逐集任务队列，再分别消费声音链与视觉语义证据。队列只导航当前工程和下一步检查，不按源码统计、元数据或代表集结果批准其他集；未覆盖范围保留 pending，其他可消费工作继续。
+整季或大批量复核先运行 `opl-autocast/runtime/workbench/逐集复核队列` 建立逐集任务队列，再分别消费声音链与视觉语义证据。队列只导航当前工程和下一步检查，不按源码统计、元数据或代表集结果批准其他集；未覆盖范围保留 pending，其他可消费工作继续。
 
 纸剧场实际操作统一走 `paper_project`，按 `docs/medical-sop/20_纸剧场单集工具与局部返修.md` 执行初始化/接入、素材台、精确声段配音、真实时码、ASR 辅助字幕、邻镜预览、混音、导出和审看交付。用 `library` 查询跨集纸件；医生品牌来自工作区。新工具减少搬运，不代替导演判断或视觉探索。
 

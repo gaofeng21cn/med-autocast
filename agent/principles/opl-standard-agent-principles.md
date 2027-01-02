@@ -1,6 +1,6 @@
 # OPL Standard Agent Principles
 
-This domain adopts the OPL Standard Agent AI-first Principle Pack from `contracts/opl-framework/standard-agent-principles.json`.
+This domain adopts the OPL Standard Agent AI-first Principle Pack from `one-person-lab/contracts/opl-framework/standard-agent-principles.json`.
 
 - AI performs open-ended understanding, comparison, creation, review, diagnosis, and revision inside bounded stage attempts.
 - Contracts, schemas, tests, and readbacks guard identity, authority, inputs, outputs, evidence, and recovery.

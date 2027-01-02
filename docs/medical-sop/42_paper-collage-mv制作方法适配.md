@@ -55,7 +55,7 @@
 
 `audit_motion.py` 只读 Score，事件稀疏不等于画面静止，字段齐全也不等于有动作。长事件间隔和相同事件顺序保留为回看定位，旁边可以列作者的停留说明；不因补一条 hold_reason 或改动作弧文字隐藏定位。不上动作数量、纸片数量、亮度、表情数或转场类型配额。
 
-质量债重分类使用 `scripts/reclassify_quality_debt.py`：素材先区分 manifest 声明和源码可达引用；挂载候选不等于实际渲染使用。动作定位默认保持 `unresolved`，只有逐项审查记录绑定当前 Score/source SHA 和可回读证据，才可登记为 `reviewed_not_defect` 或 `confirmed_defect`；结构时码错误单列。素材记录按原件来源可回读、当前镜头视觉和医学边界分层，不能把资产库原件证据扩读为新镜头通过。没有实际帧和语义审片时，不能把 locator 数量写成故障数量，也不能改状态字段伪造修复。
+质量债重分类使用 `质量债重分类流程`：素材先区分 manifest 声明和源码可达引用；挂载候选不等于实际渲染使用。动作定位默认保持 `unresolved`，只有逐项审查记录绑定当前 Score/source SHA 和可回读证据，才可登记为 `reviewed_not_defect` 或 `confirmed_defect`；结构时码错误单列。素材记录按原件来源可回读、当前镜头视觉和医学边界分层，不能把资产库原件证据扩读为新镜头通过。没有实际帧和语义审片时，不能把 locator 数量写成故障数量，也不能改状态字段伪造修复。
 
 此前 663/33 的自动分类已作废。89 集源码追踪当前记录为 251 条栅格素材可达引用、42 个 distinct asset ID、46 集完全由程序纸件绘制；manifest 挂载候选不算实际使用。详见 `work/review/paper-collage-20261018/actual-asset-usage.json`。旧 QA JSON 的嵌套证据路径若无法回读，必须降级，不能沿用 passed。
 

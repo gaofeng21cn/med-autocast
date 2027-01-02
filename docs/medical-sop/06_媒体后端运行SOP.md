@@ -13,10 +13,10 @@
 先按 [系列 SOP](04_医学科普视频系列SOP.md#5-制作阶段) 盘点可复用 WAV/SRT、候选与源区间。只改剪辑或文案时不需要启动推理服务；确有生成缺口时在工作台根目录运行：
 
 ```bash
-python3 scripts/media_backend.py resolve --media video --pretty
-python3 scripts/media_backend.py resolve --media audio --pretty
-python3 scripts/media_backend.py doctor --pretty
-python3 scripts/workbench_config.py validate --pretty
+python3 opl-autocast/runtime/workbench/scripts/media_backend.py resolve --media video --pretty
+python3 opl-autocast/runtime/workbench/scripts/media_backend.py resolve --media audio --pretty
+python3 opl-autocast/runtime/workbench/scripts/media_backend.py doctor --pretty
+python3 opl-autocast/runtime/workbench/scripts/workbench_config.py validate --pretty
 ```
 
 继续生产前确认默认实例存在，且相应 endpoint、本地运行时或 SSH 路径达到它的健康条件。隧道、主机别名、端口和模型目录从部署档案与 `docs/local/` 读取。SSH 身份校验失败时停止，不关闭主机密钥检查。
@@ -75,7 +75,7 @@ ffprobe -v error -show_streams -show_format \
 切换时先记录原因，再显式解析目标：
 
 ```bash
-python3 scripts/media_backend.py resolve --media video \
+python3 opl-autocast/runtime/workbench/scripts/media_backend.py resolve --media video \
   --backend <backend-id> --pretty
 ```
 

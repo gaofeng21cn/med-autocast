@@ -13,10 +13,7 @@ description: 把医学视频导演稿落实为可控的本地代码动画，选�
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
 - [核心工作流与基线要求](references/00-core-workflow.md) (16.0 KB)
-- [2026-10-18 全季返修经验：文字安全区与离屏标签](references/01-2026-10-18.md) (1.0 KB)
-- [2026-10-18 动作审计发现的逐镜处理](references/02-2026-10-18.md) (1.0 KB)
-- [动画实现与初稿防线指针](references/03-section.md) (4.8 KB)
-- [2026-12 v2 初稿反 PPT 硬门禁与自由 Canvas2D 标准](references/04-2026-12-v2-ppt-canvas2d.md) (0.9 KB)
+- [返修经验、动作审计与 v2 Canvas2D 反 PPT 门禁](references/01-motion-audit-and-v2-canvas-gates.md) (7.7 KB)

@@ -58,7 +58,7 @@ python3 runtime/native_helpers/workbench_tool.py --workspace /absolute/workspace
 
 `inspect`、`tools`、`assets` 和预检只读。`workbench_tool.py` 同步调用一个明确工具，不创建队列或调度器；其效果与原工具一致。所有调用的 cwd 都是制作工作区；paper_project、render_narration、render_javascript_animation、audit_pronunciation 固定使用随包实现，其他旧制作单工具优先原 scripts，缺少时使用随包版本。核心解释器自动选工作区 .venv；工具清单显示真实执行路径与解释器。`--bundled` 显式选择随包版本。工具接收的剩余参数原样传递；生成、下载、合成、检查输出和打包需处于本次授权范围。
 
-阶段推荐顺序由 `agent/stages/manifest.json` 和 `contracts/stage_capability_bundle.json` 共同说明：`visual-review` 后进入独立 `meta-review`，再到 `review-handoff`；交付后按需进入 `asset-curation` 集中沉淀。素材策展专业能力同时供导演准备和制作中调用；欠项不阻断已有交付。Meta Review 读取精确候选和已有 Review 判断最早返修职责，不创建第二 writer，不替代医学或发布负责人。
+阶段推荐顺序由 `agent/stages/manifest.json` 说明：`visual-review` 后进入独立 `meta-review`，再到 `review-handoff`；交付后按需进入 `asset-curation` 集中沉淀。素材策展专业能力同时供导演准备和制作中调用；欠项不阻断已有交付。Meta Review 读取精确候选和已有 Review 判断最早返修职责，不创建第二 writer，不替代医学或发布负责人。
 
 OPL 阶段输出以可引用产物为中心：返回真实 `artifact_refs` 与可选来源/当前性 envelope；同时记录 `stage_run_ref`、质量债务和建议下一步。交付目标、候选、Review 范围与交付包可以像 RedCube 的 deliverable/review/export surfaces 一样分开说明，但 Med Auto Cast 只把它们作为适应工作区的建议，不强制固定目录或字段。需要转交责任、权限或恢复上下文时，只引用真实存在的 owner receipt、typed blocker、human gate、route-back 或 memory ref。引用可以缺省，产物仍可继续进入下一 Stage；不得编造回执或把结构字段缺失变成流程硬停。
 
@@ -131,7 +131,7 @@ opl workspace snapshot --workspace <workspace-id> --stage-run <stage-run-id> --j
 
 ### 制作工作台初始化
 
-按[安装与迁移](medical-sop/10_安装与迁移.md)初始化核心环境，并从随包 runtime/workbench/templates 复制作者、后端及系列模板。`runtime/workbench` 是通用核心来源，不含私人档案、媒体或权重；新工作区可复制核心 scripts、backends、templates、依赖清单，再登记自己的 workbench.yaml；推荐直接执行 `bash runtime/workbench/scripts/setup_workbench.sh --workspace <新建空目录>` 自动完成初始化、标准目录和依赖安装。初始化会生成 `workspace.manifest.json` 与 `WORKSPACE.md`，两者只描述目录职责，不声称质量或发布状态。
+按[安装与迁移](medical-sop/10_安装与迁移.md)初始化核心环境，并从随包 runtime/workbench/templates 复制作者、后端及系列模板。`runtime/workbench` 是通用核心来源，不含私人档案、媒体或权重；新工作区可复制核心 scripts、backends、templates、依赖清单，再登记自己的 workbench.yaml；推荐直接执行 `bash opl-autocast/runtime/workbench/scripts/setup_workbench.sh --workspace <新建空目录>` 自动完成初始化、标准目录和依赖安装。初始化会生成 `workspace.manifest.json` 与 `WORKSPACE.md`，两者只描述目录职责，不声称质量或发布状态。
 
 已有工作区不整体覆盖。若工作区缺少新目录或初始化入口，先执行：
 
@@ -140,9 +140,9 @@ python3 runtime/workbench/scripts/init_workbench.py \
   --workspace /absolute/workspace --upgrade
 ```
 
-或用该工作区的 `scripts/setup_workbench.sh`；升级只补齐缺失目录和入口标记。`med_autocast.py inspect` 与 `environment_check.py` 会回报 `workspace_layout` 的 `ready/partial` 状态，`partial` 是可修复诊断，不是 Stage 硬门，也不覆盖旧生产路径。
+或用该工作区的 `opl-autocast/runtime/workbench/scripts/setup_workbench.sh`；升级只补齐缺失目录和入口标记。`med_autocast.py inspect` 与 `environment_check.py` 会回报 `workspace_layout` 的 `ready/partial` 状态，`partial` 是可修复诊断，不是 Stage 硬门，也不覆盖旧生产路径。
 
-核心依赖 PyYAML、Pillow、FFmpeg/ffprobe、ImageMagick 与配置字体；Python 3.11 以上。环境依赖规格在 `contracts/pack_doctor.json` 声明；工作台脚本通过 `runtime/workbench/scripts/_opl_framework_bootstrap.py` 与 `_opl_file_hash.py` 复用 Framework helper，独立工作区无需另装 Framework。GPU、VoxCPM2、Whisper、MLX/CUDA 的环境与模型保持独立。随包部署脚本只在明确安装/迁移任务中运行，不因一次检查自动安装模型或重启服务。
+核心依赖 PyYAML、Pillow、FFmpeg/ffprobe、ImageMagick 与配置字体；Python 3.11 以上。环境依赖检查由 `opl-autocast/runtime/workbench/scripts/environment_check.py` 承担；工作台脚本通过 `opl-autocast/runtime/workbench/scripts/_opl_file_hash.py` 保持轻量无依赖，独立工作区无需另装 Framework。GPU、VoxCPM2、Whisper、MLX/CUDA 的环境与模型保持独立。随包部署脚本只在明确安装/迁移任务中运行，不因一次检查自动安装模型或重启服务。
 
 ## JS 动画与旁白基线入口
 
@@ -153,7 +153,7 @@ JS 与纸剧场统一使用随包渲染器；预览和正式编码不再因 --pr
 
 ## 模块化纸剧场入口
 
-新集复制 `runtime/workbench/templates/animation/paper_theatre`（不复制 node_modules），在单集目录运行 `npm ci && npm run build`；Node 22.18+ 或 24 可运行 `npm test`。构建是本地文件写入，npm ci 需要首次依赖下载；最终 dist/film.js 不依赖 CDN。素材和品牌仍由工作区输入。`scripts/mix_audio.py` 接收 `--project --voice --output`，可选互斥的 `--music` 或 `--music-plan`；只混合已有音轨、真实旁白侧链与事件音效，不调用 TTS。使用 `score.json` 的命名事件避免音画双份时码。构建后的 index.html 兼容已有 render_javascript_animation 入口；无需新增 OPL 动作或平行任务状态。操作细节见[模板说明](README.md)。
+新集复制 `runtime/workbench/templates/animation/paper_theatre`（不复制 node_modules），在单集目录运行 `npm ci && npm run build`；Node 22.18+ 或 24 可运行 `npm test`。构建是本地文件写入，npm ci 需要首次依赖下载；最终 dist/film.js 不依赖 CDN。素材和品牌仍由工作区输入。`paper_project.py mix`（位于 `opl-autocast/runtime/workbench/scripts/paper_project.py`）接收 `--project --voice --output`，可选互斥的 `--music` 或 `--music-plan`；只混合已有音轨、真实旁白侧链与事件音效，不调用 TTS。使用 `score.json` 的命名事件避免音画双份时码。构建后的 index.html 兼容已有 render_javascript_animation 入口；无需新增 OPL 动作或平行任务状态。操作细节见[模板说明](README.md)。
 
 完整操作见[单集工具与局部返修](medical-sop/20_纸剧场单集工具与局部返修.md)。纸剧场预检的 --plan 为 project.json，当前单集从 workbench.yaml.series 的 episodes 中发现，交付指针在 deliveries/SERIES/EPISODE.json。
 

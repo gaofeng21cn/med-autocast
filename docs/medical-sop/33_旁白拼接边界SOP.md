@@ -32,7 +32,7 @@
 先输出只读链路报告，可缩到单集：
 
 ```sh
-python3 scripts/audit_narration_lineage.py --workspace <工作台> --series <系列ID> --episode <单集ID> --output <报告.json>
+python3 旁白血缘审计（`audit_narration_lineage`） --workspace <工作台> --series <系列ID> --episode <单集ID> --output <报告.json>
 ```
 
 已确认拼接缺陷时，在外部备份目录保全当前声音、Score 与工程登记，再重建目标声轨：
@@ -51,4 +51,4 @@ python3 scripts/rebuild_narration_lossless.py --workspace <工作台> --series <
 
 Review 看当前真实声音；Meta Review 核对声音与字幕、镜头、mix、MP4 是否同版，以及逐集覆盖是否完整。Progress First 保留候选和诊断，继续其他独立工作；已知缺字、错读、旧轨或遮蔽缺陷不能以 passed/ready 进入用户最新版。总方法见[逐集表意与段首完整性验收](39_逐集表意与段首完整性验收.md)。
 
-修复或重新生成任一声段后，先运行 `scripts/audit_narration_samples.py --workspace <工作台> --output work/<本轮>/narration-samples.json`，检查源 take 是否完整落在原始 `audio/narration.wav` 的对应 PCM 窗口；再运行 `scripts/audit_audio_freshness.py --workspace <工作台> --output work/<本轮>/audio-freshness.json`，检查 source/timing/mix/render/publish 的实际 SHA 绑定。前者定位物理截字或错位，后者防止工程已修但用户仍拿旧 MP4；二者均不批准首字听清、发音、语气或完整听感。发现失配后按当前项目真实依赖重新执行 retime、build、mix、render、package 并回读；保留候选与诊断，其他独立工作继续，旧 MP4 不得作为用户最新版。
+修复或重新生成任一声段后，先运行 `旁白采样审计（`audit_narration_samples`） --workspace <工作台> --output work/<本轮>/narration-samples.json`，检查源 take 是否完整落在原始 `audio/narration.wav` 的对应 PCM 窗口；再运行 `音频新鲜度审计（`audit_audio_freshness`） --workspace <工作台> --output work/<本轮>/audio-freshness.json`，检查 source/timing/mix/render/publish 的实际 SHA 绑定。前者定位物理截字或错位，后者防止工程已修但用户仍拿旧 MP4；二者均不批准首字听清、发音、语气或完整听感。发现失配后按当前项目真实依赖重新执行 retime、build、mix、render、package 并回读；保留候选与诊断，其他独立工作继续，旧 MP4 不得作为用户最新版。

@@ -2,12 +2,12 @@
 
 ## 源码与载体现状
 
-- **软件包版本**：当前源码与 manifest 版本以根目录 `opl-package.json`（`opl.package.v2`）为准；通过 `scripts/project-carrier.mjs` 依据 `contracts/carrier_projection.json` 将随包资源与 Codex 插件元数据投影至 `plugins/med-autocast/`。
+- **软件包版本**：当前源码与 manifest 版本以根目录 `opl-package.json`（`opl.package.v2`）为准；原生载体与插件投影由 Framework `opl pack` 依据 `opl-package.json` 与 `domain_pack.json` 统一解析。
 - **核心能力边界**：
   - 声明式领域包覆盖六个核心 Stage、可选 `asset-curation` 后置沉淀以及对应专业 Skill，随包提供工作台 `runtime/workbench` 核心脚本、模板与长方法 SOP。
   - 默认视觉路线为本地 JavaScript 手绘拼贴（`paper_collage + canvas2d`），支持 `shot_recipe`、角色表演与镜头语言、可恢复三态媒体生命周期治理以及 `publish/` 单一最新版双平台交付。
   - 旁白默认在工作区使用作者授权的 VoxCPM2 参考声线，未提供或主动跳过时回退至需联网的 Edge TTS；图像素材由调用方会话 ImageGen 或外挂 `mac-media-assets` 提供，通用源码与文档不写死个人品牌、作者声线或部署主机。
-  - 环境诊断声明见 `contracts/pack_doctor.json`，工作台便携工具通过 `runtime/workbench/scripts/_opl_framework_bootstrap.py` 与 `_opl_file_hash.py` 对齐 Framework helper，独立制作工作区不强依赖安装 Framework。
+  - 环境诊断与通用工作台工具由 `opl-autocast/runtime/workbench/scripts/`（如 `environment_check.py` 与 `_opl_file_hash.py`）提供，DomainPack 自身 Python 代码留在 `runtime/`（`< 500 LOC`），独立制作工作区不强依赖安装 Framework。
   - 独立 `mac-media-assets` 作为 required 能力依赖随标准 OPL 安装自动解析，未安装或离线环境下按 Progress First 保留可读诊断。
 
 ## 本地已验证范围

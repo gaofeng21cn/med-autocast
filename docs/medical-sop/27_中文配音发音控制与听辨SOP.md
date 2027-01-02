@@ -39,7 +39,7 @@
 全季可先生成非阻断的发音审计索引，定位高风险语境，再按段听辨：
 
 ```bash
-python3 scripts/audit_pronunciation.py \
+python3 opl-autocast/runtime/workbench/scripts/audit_pronunciation.py \
   --workspace <工作台> --series <系列ID> \
   --output work/<series>/pronunciation-audit.json
 ```
@@ -81,6 +81,6 @@ ASR 可能漏掉首句或尾句。对齐工具保留真实声段的整段提案�
 配音前和配音后可执行文本与声学门禁自检：
 
 ```bash
-python3 scripts/narration_text_guard.py --narration <项目>/preproduction/narration.json
-python3 scripts/narration_text_guard.py --audit-project <项目>
+python3 opl-autocast/runtime/workbench/scripts/narration_text_guard.py --narration <项目>/preproduction/narration.json
+python3 opl-autocast/runtime/workbench/scripts/narration_text_guard.py --audit-project <项目>
 ```

@@ -7,11 +7,11 @@
 - **产品定位与骨架**：Med Auto Cast 采用 OPL Framework 标准声明式骨架，以 OPL Book Forge 为结构参考；通过 OCI 不可变版本与 `latest-stable` 分发，不自建 ZIP 分发器或 GitHub Release 附件。原工作台十阶段职责归并为六个核心 Stage 并保留专业 Skill 分工，保持长方法按需加载而不删减职责。
 - **领域来源与权责边界**：领域方法源自医学科普制作工作台的专业 Skill 与 SOP；构建输入留在维护者本地档案，不随公开包分发。结构参考和通用标准归 OPL Framework，制作工作区原数据仍是系列、作者与媒体事实权威。
 - **核心不变量**：拒用源优先于残留可用区间；当前制作单优先于旧 `ready` 快照；同一任务保持单一 writer；原音轨未变才可复用；静态、动态、技术、听感、医学与平台发布分别留存证据；资产 catalog 是工作区唯一索引，产品源码不携带真实媒体与凭据；机器只校验可确定条件，不替代质量或授权判断。
-- **长期维护规则**：工作台纯文件 SHA-256 携带独立副本 `runtime/workbench/scripts/_opl_file_hash.py`（与 Framework `sdks/python-client` / `opl_client` 哈希逻辑一致，独立工作区不要求安装 Framework）；`plugins/med-autocast/skills/` 与 `plugins/med-autocast/assets/` 为构建/验证/发布期由 `scripts/project-carrier.mjs` 按 `contracts/carrier_projection.json` 从根目录唯一事实源确定性物化的载体投影（已在 `.gitignore` 中排除，不再向 Git 提交双份源码）；工作区优先兼容原制作单/交付合同而不新建平行制作状态；不把结构检查、Skill 数量或安装成功等价为 OMA 资格或内容质量通过。
+- **长期维护规则**：工作台纯文件 SHA-256 由 `opl-autocast/runtime/workbench/scripts/_opl_file_hash.py` 提供（与 Framework `sdks/python-client` / `opl_client` 哈希逻辑一致，独立工作区不要求安装 Framework）；原生载体投影由 Framework `opl pack` 依据根目录 `opl-package.json` 从唯一事实源物化（`med-autocast` 不再维护双份 `plugins/med-autocast/` 源码）；工作区优先兼容原制作单/交付合同而不新建平行制作状态；不把结构检查、Skill 数量或安装成功等价为 OMA 资格或内容质量通过。
 
 ## 知识归属、正文来源与运行记录
 
-通用规则由 [OPL 知识来源与记忆政策](https://github.com/gaofeng21cn/one-person-lab/blob/main/docs/policies/knowledge-source-and-memory-policy.md) 持有。MAC 按知识 v2 合同声明 `scope` 和 `content_kind`；归属、内容性质和物理来源相互独立，`contracts/durable_knowledge_catalog.json` 只登记随包规则。
+通用规则由 [OPL 知识来源与记忆政策](https://github.com/gaofeng21cn/one-person-lab/blob/main/docs/policies/knowledge-source-and-memory-policy.md) 持有。MAC 按知识 v2 合同声明 `scope` 和 `content_kind`；归属、内容性质和物理来源相互独立，`opl-package.json` 与 `domain_pack.json` 登记随包边界与资源入口。
 
 | 归属 | MAC 中的内容 | 正文与事实来源 |
 |---|---|---|
@@ -46,11 +46,11 @@ MAC 的任务与媒体贡献遵循 [OPL MCP Apps 规范](https://github.com/gaof
 
 该 surface 只提供当前候选、镜头时间线、工作区 artifact bridge、既有意见和意见表单。写意见时必须提交当前 `revision`，owner 负责并发检查、幂等和回读；审看意见是人工输入材料，不等于质量批准、Meta Review 结论或发布授权。没有 MCP App 宿主时，launcher 返回结构化 owner 数据，便于 Agent 继续使用既有工作台。
 
-媒体审看直接复用 App 固定的官方 DSH 主题、字体和 Button/Input 样式。`media-review/dsh-theme.css` 由 App 的 `scripts/sync-miniapp-dsh-styles.mjs` 生成，只适配 CSS Module 选择器，不修改官方样式值；构建嵌入该样式及 MIT 许可。主题与字体通过标准 MCP Apps context 同步。Package 声明专用 MCP App resource 供共享概览通过标准 `ui/open-link` 直达；当前系列、单集和镜头通过 `structuredContent.navigation` 保存显示位置，重新打开时重新校验 owner 当前数据。
+媒体审看直接复用 App 固定的官方 DSH 主题、字体和 Button/Input 样式。媒体审看前端（`opl-autocast/media-review/`）遵循 App 固定的官方 DSH 主题样式，只适配 CSS Module 选择器，不修改官方样式值；构建嵌入该样式及 MIT 许可。主题与字体通过标准 MCP Apps context 同步。Package 声明专用 MCP App resource 供共享概览通过标准 `ui/open-link` 直达；当前系列、单集和镜头通过 `structuredContent.navigation` 保存显示位置，重新打开时重新校验 owner 当前数据。
 
 ## Stage 能力与交接
 
-阶段定位由 `agent/stages/manifest.json` 给出；每个 Stage 通过 `contracts/stage_capability_bundle.json` 关联建议的工作包、输入/输出产物、工具、Review 范围和 route-back 目标。Stage prompt、专业 Skill、quality gate 与工具入口仍各自保持单一职责，能力包只帮助 OPL 选择和交接，不创建第二调度器。
+阶段定位由 `agent/stages/manifest.json` 给出，直接关联各 Stage 的政策、提示词、知识、专业 Skill、质量门与工具入口，不创建第二调度器。Stage prompt、专业 Skill、quality gate 与工具入口仍各自保持单一职责，能力包只帮助 OPL 选择和交接，不创建第二调度器。
 
 六个主阶段按责任变化组织：Evidence Plan、Story Directing、Media Production、Visual Review、Meta Review、Review Handoff；`asset-curation` 是交付后的可选沉淀。Stage 的 `requires`、输入输出建议及下一阶段建议用于定位和说明，不作为缺字段即停止的门槛。
 

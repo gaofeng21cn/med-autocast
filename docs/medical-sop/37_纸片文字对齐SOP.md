@@ -32,7 +32,7 @@ textBox(s,{x:800,y:540,w:280,h:44},'从第一口开始计时',{
 
 `textBox` 用实际 Canvas 字体 metrics 检查字形宽高，先尝试保持一行，在可读字号范围内调整，必要时换行。文字依然放不下时，不截字、不省略、不裁切；保留完整文字并返回 `fits:false`，供导演缩短文案、扩大真实纸件、重排或删除重复说明。不可承诺“再长也不会溢出”。
 
-`Stage.text()` 是绘图底层原语，不再被当作排版 API。它现在用真实 `actualBoundingBox*` 记录字形边界；只有传入 `region` 才会生成显式区域记录。新增纸片标题、标签和正文默认使用 `Stage.label()` 或 `textBox()`，自由手绘字、图表刻度和屏幕题注才保留低层调用。`scripts/audit_label_contract.py` 会登记未绑定的低层调用，作为可消费质量债，不用静态计数阻断制作；正式 preview 仍是确认越框的依据。
+`Stage.text()` 是绘图底层原语，不再被当作排版 API。它现在用真实 `actualBoundingBox*` 记录字形边界；只有传入 `region` 才会生成显式区域记录。新增纸片标题、标签和正文默认使用 `Stage.label()` 或 `textBox()`，自由手绘字、图表刻度和屏幕题注才保留低层调用。`opl-autocast/runtime/workbench/scripts/audit_label_contract.py` 会登记未绑定的低层调用，作为可消费质量债，不用静态计数阻断制作；正式 preview 仍是确认越框的依据。
 
 `cardTitle` 的 w/h 是以当前局部原点为中心的真实纸件尺寸，y 是该纸件内的排版位置。小标题条已偏移时，先 group 到标题条，再使用 y=0；不能把“大纸件上的绝对 y”传给小标题条的高度。多栏正文各有区域，不能统一居中。`owner` 是可选诊断引用，不是流程启动门。
 
@@ -58,9 +58,9 @@ textBox(s,{x:800,y:540,w:280,h:44},'从第一口开始计时',{
 
 `window.__layout.textRegions` 保存明确区域、真实字形、字号、行数和 `fits`；`text_region_overflow` 是该区域确实放不下的诊断。旧文字没有绑定区域时，`unbound_text_subject_partial_overlap` 仅表示屏幕包围盒部分相交，不能猜所属纸件，也不能因为某个大背景包含了字就判通过。文字与文字相交、出画和压字幕仍需结合时刻判断。
 
-全季定位用 `scripts/audit_text_layout.py --workspace . --previews <预览根目录> --output <工作记录目录>`；仅消费登记的当前单集，支持 `--override series/episode=/path/to/preview.json`。输出裁图、逐集索引和待归类疑点。疑点不自动改源码，不用数量、归零或字段完整性阻断可消费进度。
+全季定位用 `opl-autocast/runtime/workbench/scripts/audit_text_layout.py --workspace . --previews <预览根目录> --output <工作记录目录>`；仅消费登记的当前单集，支持 `--override series/episode=/path/to/preview.json`。输出裁图、逐集索引和待归类疑点。疑点不自动改源码，不用数量、归零或字段完整性阻断可消费进度。
 
-代码契约先用 `scripts/audit_label_contract.py --workspace . --output <工作记录目录>/label-contract.json`，它回答“哪些文字仍绕过显式区域”，不回答“这些文字是否一定错误”。两份报告都必须绑定同一次正式 preview；文字属于哪张纸、是否应被后进入的物件遮挡，仍由逐镜原尺寸审片决定。
+代码契约先用 `opl-autocast/runtime/workbench/scripts/audit_label_contract.py --workspace . --output <工作记录目录>/label-contract.json`，它回答“哪些文字仍绕过显式区域”，不回答“这些文字是否一定错误”。两份报告都必须绑定同一次正式 preview；文字属于哪张纸、是否应被后进入的物件遮挡，仍由逐镜原尺寸审片决定。
 
 返修完成须看新预览与实际编码对应帧，再替换 publish 唯一最新版。布局修复只证明相应画面，完整动态、听感和医学 Review 的未审范围继续如实保留。经验写回最早出错的导演交接、制作 helper 与审片方法。
 

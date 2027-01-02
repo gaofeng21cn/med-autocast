@@ -13,14 +13,7 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [模块化纸剧场生产](references/01-section.md) (7.8 KB)
-- [开始时](references/02-section.md) (2.0 KB)
-- [阶段路由](references/03-section.md) (1.2 KB)
-- [完整链路](references/04-section.md) (2.9 KB)
-- [完成判断](references/05-section.md) (3.9 KB)
-- [初稿质量与资产复用](references/06-section.md) (0.3 KB)
-- [主题与集名交付](references/07-section.md) (2.5 KB)
-- [稳健自然批次验收、修订同步与精确分层台账](references/08-section.md) (2.0 KB)
-- [2026-12 v2 初稿反 PPT 硬门禁与自由 Canvas2D 标准](references/09-2026-12-v2-ppt-canvas2d.md) (0.9 KB)
+- [模块化纸剧场生产、阶段路由与完成判断](references/01-series-production-and-routing.md) (18.0 KB)
+- [初稿资产复用、主题交付、批次验收与 v2 反 PPT 门禁](references/02-batch-acceptance-and-v2-gates.md) (5.8 KB)

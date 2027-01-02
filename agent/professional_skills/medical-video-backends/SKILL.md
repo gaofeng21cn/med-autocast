@@ -15,10 +15,7 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [首次环境准备](references/01-section.md) (0.6 KB)
-- [选择方法](references/02-section.md) (1.8 KB)
-- [实际运行](references/03-section.md) (2.1 KB)
-- [生成视频经验](references/04-section.md) (2.5 KB)
-- [交接](references/05-section.md) (4.4 KB)
+- [首次环境准备、后端选择与实际运行](references/01-backend-setup-and-execution.md) (4.5 KB)
+- [生成视频经验与交接规范](references/02-generation-lessons-and-handoff.md) (6.9 KB)

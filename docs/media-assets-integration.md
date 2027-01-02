@@ -8,7 +8,7 @@
 
 所有 MAC 标准安装入口默认依赖轻量素材目录包（约 10 MB 离线索引与原记录核）；OPL App Full 同样内置经内容锁校验的轻量目录核。同一素材库在软件中心提供可选的**“立体剪纸剧场离线加速包”**（`papercut-studio`，约 144 MB 纯净无损运行时载荷：含全部活跃 `papercut_theatre` 立体剪纸透明纸件与 `shared_audio` 配乐/拟音分轨，剔除开发审核样张、动效基准与旧版拼贴），软件中心明确区分**“已装目录包 · 可加装离线包”**与**“已安装 · 含离线加速包”**，并支持一键下载或独立清理离线包（保留目录核）。MAC 每次开始或恢复实际制作时运行 `python3 runtime/native_helpers/med_autocast.py prepare --workspace <目录>`，检查已安装库，缺失才安装并回读路径。单独 inspect/query 继续只读，用户停用自动下载的设置有效。
 
-首次准备工作台使用 `bash runtime/workbench/scripts/setup_workbench.sh --workspace <目录>`。它调用 `media_asset_library ensure`，优先发现已安装的资产库；已有配置或兄弟目录仍可复用。缺失时优先通过 `opl pack ensure mac-media-assets --json` 交给 Framework 安装、配置并重新发现；不能只凭命令退出成功声明库可用。没有 Framework 的独立插件环境保留既有公开 GitHub 获取与校验路径。Framework 失败或超时只返回诊断，不再另起 Git 克隆重试。已有库不隐式 fetch、reset 或覆盖；部分目录有内容时保留并诊断。直接使用原生 Codex 插件安装入口不会运行工作台 shell，也不会替代 Framework 的依赖安装入口。
+首次准备工作台使用 `bash opl-autocast/runtime/workbench/scripts/setup_workbench.sh --workspace <目录>`。它调用 `media_asset_library ensure`，优先发现已安装的资产库；已有配置或兄弟目录仍可复用。缺失时优先通过 `opl pack ensure mac-media-assets --json` 交给 Framework 安装、配置并重新发现；不能只凭命令退出成功声明库可用。没有 Framework 的独立插件环境保留既有公开 GitHub 获取与校验路径。Framework 失败或超时只返回诊断，不再另起 Git 克隆重试。已有库不隐式 fetch、reset 或覆盖；部分目录有内容时保留并诊断。直接使用原生 Codex 插件安装入口不会运行工作台 shell，也不会替代 Framework 的依赖安装入口。
 
 安装依赖保证库自动到位；创作阶段仍 Progress First：离线、没有合适元素或素材欠项时可继续其他工作、找合法来源或 ImageGen 新创，不用素材匹配结果阻断故事与制作。已安装的媒体可离线查询和复制。
 
@@ -16,7 +16,7 @@
 
 ## 制作的真实工具
 
-新版库提供轻量目录与按需媒体，检索仍离线且只读；查询的 `storage.fetch_required` 表示所选原件尚未获取。若未加装离线加速包，`use` 会自动调用库内 `media_store fetch --id <ID> --runtime-only`，按单件资产颗粒度从 GHCR OCI（`ghcr.io/gaofeng21cn/one-person-lab-packages/mac-media-assets`）抓取经 SHA-256 严格校验的运行时无损文件，跳过 `role == "sample"` 开发审核样张（`0 B` 冗余下载）；若已安装 `papercut-studio` 离线加速包，则直接零网络请求从本地只读包复制。相同哈希共享缓存，项目副本独立。`asset_library` 可配置 `cache_root`、`cache_limit_bytes`、`auto_fetch` 和 `offline`；已有路径与作者设置不改写。发布与缓存细节由素材库的 `docs/media-storage.md` 持有。
+新版库提供轻量目录与按需媒体，检索仍离线且只读；查询的 `storage.fetch_required` 表示所选原件尚未获取。若未加装离线加速包，`use` 会自动调用库内 `media_store fetch --id <ID> --runtime-only`，按单件资产颗粒度从 GHCR OCI（`ghcr.io/gaofeng21cn/one-person-lab-packages/mac-media-assets`）抓取经 SHA-256 严格校验的运行时无损文件，跳过 `role == "sample"` 开发审核样张（`0 B` 冗余下载）；若已安装 `papercut-studio` 离线加速包，则直接零网络请求从本地只读包复制。相同哈希共享缓存，项目副本独立。`asset_library` 可配置 `cache_root`、`cache_limit_bytes`、`auto_fetch` 和 `offline`；已有路径与作者设置不改写。发布与缓存细节由素材库的 `mac-media-assets/docs/media-storage.md` 持有。
 
 只要用户没有提出特定风格需求，工作台与 `media_asset_library` 默认唯一锁定最新的**立体剪纸剧场**风格（`default_style: papercut_theatre`、`allowed_styles: [papercut_theatre, shared_audio]`、`allow_legacy_collage: false`）：新建工作区默认写入该策略，未显式声明风格策略的工作区在接入剪纸百科目录库（含 `collections/papercut-coverage.json`）时也会自动生效。默认查询仅按立体剪纸发现，音频查询自动采用 `shared_audio`，旧版 `paper_collage` 拼贴不会主动加载，并在获取载荷前即被拦截；仅在显式需要重现历史工程时，给 `query` 或 `use` 加 `--include-legacy` 按需从云端调取。
 

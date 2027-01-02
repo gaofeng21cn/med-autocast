@@ -2,7 +2,7 @@
 
 ## 目的
 
-旁白声段修复后，必须确认修复后的声音实际进入混音、渲染和用户交付。`scripts/audit_audio_delivery_binding.py` 是只读诊断工具，按集输出五层绑定状态：
+旁白声段修复后，必须确认修复后的声音实际进入混音、渲染和用户交付。音频交付绑定审计（`audit_audio_delivery_binding`） 是只读诊断工具，按集输出五层绑定状态：
 
 1. `source.bound`：声段文件、无损拼接整轨及 `narration_splice/v2` 回执一致。
 2. `timing_bound`：字幕/镜头时间回执同时绑定当前旁白与当前 Score。
@@ -15,7 +15,7 @@
 ## 使用
 
 ```bash
-python scripts/audit_audio_delivery_binding.py \
+python 音频交付绑定审计（`audit_audio_delivery_binding`） \
   --workspace . \
   --output work/audio-delivery-binding.json
 ```

@@ -32,7 +32,7 @@
 
 入库前检查真实alpha和浅/深/彩底合成，再做装配/动作小样。伪棋盘、外围光晕、缺失的被遮挡内容、无法承担预定动作的合图先处理/重新准备；不能用底板遮盖。没有明确复用能力的版本退出默认推荐，只保留恢复与拒用证据。完整后景与医学整图仍可按其整体用途复用，不宣称内部结构可以分别移动。
 
-外挂库的 `docs/asset-coverage.md` 持有分类储备与缺口，`docs/asset-inventory.md` 持有可复用清单；导演按配置返回的库路径读取。公开库只收录当前可复用元素，按精确版本清理不能复用或被替代的原件；过程参考留在制作工作区。缺库/缺材时继续新创，文件完整性与来源保护不成为创意或Stage启动的硬门。
+外挂库的 `mac-media-assets/docs/asset-coverage.md` 持有分类储备与缺口，`mac-media-assets/docs/README.md` 持有可复用清单；导演按配置返回的库路径读取。公开库只收录当前可复用元素，按精确版本清理不能复用或被替代的原件；过程参考留在制作工作区。缺库/缺材时继续新创，文件完整性与来源保护不成为创意或Stage启动的硬门。
 
 ## 初稿 Review 记录
 
@@ -46,8 +46,8 @@
 
 ```sh
 python3 /path/to/mac-media-assets/tools/query_assets.py --query 纸景
-python3 scripts/media_asset_library.py character-coverage --workspace .
-python3 scripts/media_asset_library.py query --workspace . --character-role 老年男性 --pose walk
+python3 opl-autocast/runtime/workbench/scripts/media_asset_library.py character-coverage --workspace .
+python3 opl-autocast/runtime/workbench/scripts/media_asset_library.py query --workspace . --character-role 老年男性 --pose walk
 python3 /path/to/mac-media-assets/tools/sync_from_workbench.py \
   --workspace /path/to/workbench \
   --root /path/to/mac-media-assets

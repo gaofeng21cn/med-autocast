@@ -11,14 +11,11 @@ description: 保管、检索和策展医学代码动画的可复用纸件、环�
 
 复杂对象按总览、解释近景和小尺寸简化版分别策展，沿用精确版本记录实际内容 bounds、用途、关系与不能读取的细节；只登记真实存在且看过的版本，近景图不能缩成简化版充数。试装检查人物、椅面、投影与手持物的共同关系，以及手机宽预览和动作极值；判断方法见[尺寸、复杂度与占比](../../../docs/medical-sop/44_人物素材与画面尺度契约.md#尺寸复杂度与占比的统一原则)。
 
-人物准备先运行 `media_asset_library character-coverage`，再用 `query --character-role <角色> --pose <姿态>` 定位精确版本并看原件。覆盖表只说明登记候选，发型/服装不同的姿态不能冒充同一角色。新版本先真实 `use` 到小样项目，回读 `registration_readback` 和 manifest 的 bounds/anchors，再交导演试装；版本号遵循含载荷描述的原记录合同。锚点只登记真实部位和可见手，坐面在臀部承托边缘。进入初稿前运行 `scripts/first_draft_preflight.py --project <单集工程> --pretty`，把缺标定、程序拼片和小尺寸复杂对象保留为待审定位。完整方法见人物与尺度契约。
+人物准备先运行 `media_asset_library character-coverage`，再用 `query --character-role <角色> --pose <姿态>` 定位精确版本并看原件。覆盖表只说明登记候选，发型/服装不同的姿态不能冒充同一角色。新版本先真实 `use` 到小样项目，回读 `registration_readback` 和 manifest 的 bounds/anchors，再交导演试装；版本号遵循含载荷描述的原记录合同。锚点只登记真实部位和可见手，坐面在臀部承托边缘。进入初稿前运行 `opl-autocast/runtime/workbench/scripts/first_draft_preflight.py --project <单集工程> --pretty`，把缺标定、程序拼片和小尺寸复杂对象保留为待审定位。完整方法见人物与尺度契约。
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
 - [核心工作流与基线要求](references/00-core-workflow.md) (6.0 KB)
-- [外挂库接入](references/01-section.md) (1.7 KB)
-- [按故事发现、装配与声音选择](references/02-section.md) (2.4 KB)
-- [稀疏素材补强、通用原语沉淀与资产使用边界](references/03-section.md) (1.1 KB)
-- [多风格检索隔离与 2.5 头身剪纸资产策展（2026-12-07）](references/04-2-5-2026-12-07.md) (2.2 KB)
+- [外挂库接入、装配边界与 2.5 头身剪纸策展](references/01-external-library-and-papercut-curation.md) (7.4 KB)

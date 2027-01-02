@@ -104,7 +104,7 @@ S09未全部通过时，S10仅可交付明确标注状态的审看包；这条�
 1. 为主题选择稳定的英文 `topic_id`，为每篇选择 `NN_slug` 格式的 `episode_id`。
 2. 按`templates/series/README.md`将内容模板放到登记的内容根，制作示例放到制作根；不把整份模板目录无差别混入内容。
 3. 在 `workbench.yaml` 登记系列、内容根目录、发布目录和状态；内容README记录第0节的阶段摘要并引用真实产物。
-4. 显式选择作者档案和后端部署档案，运行 `python3 scripts/workbench_config.py validate --pretty`。
+4. 显式选择作者档案和后端部署档案，运行 `python3 opl-autocast/runtime/workbench/scripts/workbench_config.py validate --pretty`。
 5. 原始材料进入主题内容目录，候选和制作产物进入 `productions/`，让内容、制作和发布各自清楚。
 6. 系列规划与逐篇解释路线确定后，先完成代表样片的整篇验证，再批量制作同类镜头；单镜生成成功不能替代样片的解释连续性验收。
 
@@ -187,9 +187,9 @@ S08/S09切点或解释落点可使用联合时间轴检查图，同屏核对画�
 发布文字在系列登记的release catalog中一次维护。先按第7.1节确认当前母版及交付Schema；下列打包器适用于它所支持的正式final合同：
 
 ```bash
-python3 scripts/build_release_packages.py \
+python3 opl-autocast/runtime/workbench/scripts/build_release_packages.py \
   --catalog content/<topic>/06_release_catalog.yaml
-python3 scripts/build_release_packages.py --series <series_id> --check
+python3 opl-autocast/runtime/workbench/scripts/build_release_packages.py --series <series_id> --check
 ```
 
 上述命令处理整季，打包器没有 `--episode` 参数。第 4-12 篇未具备动画资格时，整季 `--check` 返回失败是逐集状态汇总，不能解释成前三篇失败。只更新一集时按第7.1节选择适用入口，避免重写其他集或回退当前审看版。

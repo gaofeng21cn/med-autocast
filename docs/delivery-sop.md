@@ -6,7 +6,7 @@
 
 能力协议由后端目录持有，实例、模型、默认选择和密钥来源由制作工作区的部署 profile 持有；Agent 不硬编码某台 GPU 或云服务。现有工作区的生产默认值不因安装 Agent 而改写。
 
-在 `workspace_root` 下检查 `scripts/media_backend.py` 的帮助和 `resolve` 入口，再读登记 SOP；只有需要当前服务诊断时才执行 `doctor`。对未知入口先读实现及副作用，不能从配置任意执行命令。真实生成前核对已审首帧、完整提示、参考资产在服务端的真实引用、帧数、分辨率和模型限制。
+在 `workspace_root` 下检查 `opl-autocast/runtime/workbench/scripts/media_backend.py` 的帮助和 `resolve` 入口，再读登记 SOP；只有需要当前服务诊断时才执行 `doctor`。对未知入口先读实现及副作用，不能从配置任意执行命令。真实生成前核对已审首帧、完整提示、参考资产在服务端的真实引用、帧数、分辨率和模型限制。
 
 按同一观看任务累计生成预算，默认一次；明确输入或调用缺陷最多一次定向修正。更换 seed、提示或首帧不重置累计预算。未知能力实验单独立项，不挤占整季交付；模型漂移交导演更换已审方案，不随机重抽。
 
@@ -50,7 +50,7 @@ S10 文案只在登记 `release_catalog` 维护，含义变化交内容策划回
 
 过程材料保存在 `deliveries/<series>/stages/<stage_id>/`，精确交付 manifest 位于 `deliveries/<series>/<episode>/manifest.json`，用户最新版指针由 `deliveries/<series>/<episode>.json` 记录。旧包完整移到 `archive/deliveries/<series>/<episode>/<revision>/` 后再安装新包并回读。
 
-代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `scripts/organize_delivery.py --workspace <工作区> --series <系列>`，只按精确指针整理。
+代码动画用 `paper_project package` 默认替换本集唯一最新版并在交付目录外保留旧包；`--output` 只用于交付目录外的过程导出。旧多版本纸剧场包可运行 `opl-autocast/runtime/workbench/scripts/delivery_layout.py --workspace <工作区> --series <系列>`，只按精确指针整理。
 
 用户入口按主题和集名组织：`publish/观看与发布.html` 覆盖全部当前系列；展示名映射见 `workbench.yaml.series.<series_id>.delivery`，内部 `series_id`/`episode_id` 保持不变。新建独立版（如 `papercut_theatre` 立体剪纸新版）登记 `workbench.yaml` 时须严格使用 `publish_root`（禁写 `publish_dir`）、独立 `topic_id` 与专属 `delivery.{active, display_name, episode_dirs}`（严禁沿用克隆来源系列的 `delivery` 映射），且 `06_release_catalog.yaml` 须补齐 `schema: medical_video_release_catalog/v1` 及每集完整双平台与审签字段（`xiaohongshu_title <= 20`）后再执行 `publish_catalog`。`publish_catalog` 更新观看页与全季 TXT 文案合集（`--check` 只读检查实际链接，`--migrate` 配合显式选集迁移）；单集更换从 `delivery_layout.locations` 定位。若交付目录位于 iCloud 等同步盘，生成或刷新待更新清单前须先排查并归档同步冲突副本（如 `video 2.mp4` 等 `* 2.*` 文件）并复验 `video.mp4`、`封面.jpg` 与文案哈希，避免单集被静默漏更。标准方法见[用户交付目录与导航 SOP](medical-sop/30_用户交付目录与导航SOP.md)。
 

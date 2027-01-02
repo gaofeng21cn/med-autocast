@@ -19,14 +19,9 @@ description: 使用 Med Auto Cast 规划、制作、修订和审查医学科普�
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
 - [核心工作流与基线要求](references/00-core-workflow.md) (9.7 KB)
-- [Stage 定位与 Progress First](references/01-stage-progress-first.md) (5.0 KB)
-- [全季交付回读](references/02-section.md) (2.9 KB)
-- [面向用户的单一最新版交付](references/03-section.md) (4.3 KB)
-- [跨工作区医学视频资产库](references/04-section.md) (2.4 KB)
-- [按主题和集名找交付](references/05-section.md) (2.7 KB)
-- [五小时级全季优化后的默认生产纪律](references/06-section.md) (0.6 KB)
-- [知识来源与经验写回](references/07-section.md) (3.8 KB)
-- [AutoCast v2 反 PPT 立体医学纸剧场与初稿硬门禁（2026-12）](references/08-autocast-v2-ppt-2026-12.md) (2.1 KB)
+- [Stage 定位、生产纪律与 AutoCast v2 反 PPT 门禁](references/01-stage-routing-and-v2-gates.md) (7.7 KB)
+- [全季交付回读与单一最新版交付](references/02-delivery-and-readback.md) (9.9 KB)
+- [跨工作区医学视频资产库与知识写回](references/03-asset-library-and-knowledge.md) (6.1 KB)

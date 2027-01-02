@@ -15,14 +15,8 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [核心工作流与基线要求](references/00-core-workflow.md) (1.6 KB)
-- [默认 JavaScript 镜头制作](references/01-javascript.md) (8.0 KB)
-- [从内容到镜头](references/02-section.md) (6.2 KB)
-- [生成提示词写法](references/03-section.md) (2.1 KB)
-- [生成后的调整](references/04-section.md) (1.7 KB)
-- [输出](references/05-section.md) (4.2 KB)
-- [动作证据前置与长任务复盘](references/06-section.md) (0.3 KB)
-- [四层诊断与分镜表演职责边界](references/07-section.md) (2.7 KB)
-- [2026-12 v2 反 PPT 硬门禁、十大物理机关保底与无上限自由 Canvas 探索契约](references/08-2026-12-v2-ppt-canvas.md) (2.3 KB)
+- [核心工作流与默认 JavaScript 镜头制作](references/01-core-workflow-and-javascript-shots.md) (9.7 KB)
+- [从内容到镜头、提示词设计与输出交接](references/02-shot-design-and-outputs.md) (14.2 KB)
+- [四层表演诊断与 v2 反 PPT 自由 Canvas 契约](references/03-performance-diagnostics-and-v2-canvas.md) (5.4 KB)

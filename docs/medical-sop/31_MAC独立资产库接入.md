@@ -6,7 +6,7 @@
 
 标准安装 `opl pack install ghcr.io/gaofeng21cn/one-person-lab-packages/med-autocast --json` 由 OPL Framework 解析 required 依赖，先自动安装公开的 `mac-media-assets` 轻量目录包，再安装 MAC；更新同样使用 Framework 的 `opl pack update` / `ensure` 入口。用户只执行一次 MAC 安装，不必单独安装素材 Skill 或手动克隆。资产库作为独立 headless 能力包，媒体与入口可由 MAC 调用，不占用普通对话的 Skill 入口。分发通过各自的 OCI 软件包，来源及版权证据随素材保存。
 
-首次准备工作台使用 `bash scripts/setup_workbench.sh --workspace <目录>`。它调用 `media_asset_library ensure`，优先发现已安装的资产库；已有配置或兄弟目录仍可复用。缺失才从公开 GitHub 仓库获取并校验。已有库不隐式 fetch、reset 或覆盖；部分目录有内容时保留并诊断。直接使用原生 Codex 插件安装入口不会运行工作台 shell，也不会替代 Framework 的依赖安装入口。
+首次准备工作台使用 `bash opl-autocast/runtime/workbench/scripts/setup_workbench.sh --workspace <目录>`。它调用 `media_asset_library ensure`，优先发现已安装的资产库；已有配置或兄弟目录仍可复用。缺失才从公开 GitHub 仓库获取并校验。已有库不隐式 fetch、reset 或覆盖；部分目录有内容时保留并诊断。直接使用原生 Codex 插件安装入口不会运行工作台 shell，也不会替代 Framework 的依赖安装入口。
 
 安装依赖保证库自动到位；创作阶段仍 Progress First：离线、没有合适元素或素材欠项时可继续其他工作、找合法来源或 ImageGen 新创，不用素材匹配结果阻断故事与制作。已安装的媒体可离线查询和复制。
 
@@ -19,12 +19,12 @@
 `query --system 呼吸 --patient-task 理解身体功能` 可按医学任务发现素材。查询的 `storage.fetch_required` 明确原件是否缺失；登记存在和下载完成均不替代当前镜头的实看、连续动作及医学审核。
 
 ```sh
-.venv/bin/python scripts/media_asset_library.py status --workspace .
-.venv/bin/python scripts/media_asset_library.py ensure --workspace .
-.venv/bin/python scripts/media_asset_library.py query --workspace . --query 纸景
-.venv/bin/python scripts/media_asset_library.py character-coverage --workspace .
-.venv/bin/python scripts/media_asset_library.py query --workspace . --character-role 老年男性 --pose walk
-.venv/bin/python scripts/media_asset_library.py use --workspace . --project productions/<系列>/<单集>/<版本> --id 'paper:<ID>@<REV>'
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py status --workspace .
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py ensure --workspace .
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py query --workspace . --query 纸景
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py character-coverage --workspace .
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py query --workspace . --character-role 老年男性 --pose walk
+.venv/bin/python opl-autocast/runtime/workbench/scripts/media_asset_library.py use --workspace . --project productions/<系列>/<单集>/<版本> --id 'paper:<ID>@<REV>'
 ```
 
 `status/query` 只读，不隐式下载或更新。查询返回真实原件绝对路径、动作样例和本库 Skill 入口；导演需看原件，判断其动作职责、比例、媒介与医学含义。查询为空也可继续导演工作和新创。

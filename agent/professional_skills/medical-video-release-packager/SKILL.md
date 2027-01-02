@@ -19,14 +19,7 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [开始前](references/01-section.md) (0.6 KB)
-- [成片合成](references/02-section.md) (2.0 KB)
-- [快速检查](references/03-section.md) (1.3 KB)
-- [发布包](references/04-section.md) (3.8 KB)
-- [全季交付回读](references/05-section.md) (0.9 KB)
-- [面向用户的单一最新版交付](references/06-section.md) (1.4 KB)
-- [主题与集名交付](references/07-section.md) (0.9 KB)
-- [交付后存储封存与生命周期收尾](references/08-section.md) (2.3 KB)
-- [同语种字幕 100% 逐字逐词同源门禁](references/09-section.md) (0.4 KB)
+- [成片合成、快速检查与字幕同源门禁](references/01-synthesis-captions-and-preflight.md) (4.3 KB)
+- [发布打包、全季回读与单一最新版交付生命周期](references/02-release-packaging-and-delivery-lifecycle.md) (9.3 KB)

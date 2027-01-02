@@ -13,10 +13,7 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [Progress First：以科普材料可用为目标](references/01-progress-first.md) (1.9 KB)
-- [研究任务的最小输入](references/02-section.md) (0.7 KB)
-- [独立研究流程](references/03-section.md) (5.2 KB)
-- [研究包目录](references/04-section.md) (0.6 KB)
-- [与 Codex 执行方式的适配](references/05-codex.md) (0.9 KB)
+- [Progress First 与独立循证研究流程](references/01-progress-first-and-research-workflow.md) (7.9 KB)
+- [研究包目录与 Codex 执行方式适配](references/02-research-packet-and-codex-handoff.md) (1.5 KB)

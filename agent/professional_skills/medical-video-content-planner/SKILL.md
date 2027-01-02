@@ -13,11 +13,7 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
-- [调研与策划按可用材料推进](references/01-section.md) (0.5 KB)
-- [找到本次内容范围](references/02-section.md) (0.4 KB)
-- [内容决策](references/03-section.md) (2.5 KB)
-- [交接与审核](references/04-section.md) (1.7 KB)
-- [发布文案的独立阅读质量](references/05-section.md) (4.3 KB)
-- [主题与集名交付](references/06-section.md) (0.9 KB)
+- [调研范围界定与内容决策](references/01-scope-and-content-decisions.md) (3.5 KB)
+- [交接审核、发布文案质量与主题集名交付](references/02-handoff-copy-quality-and-delivery.md) (6.9 KB)

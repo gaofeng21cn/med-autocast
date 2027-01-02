@@ -24,12 +24,12 @@ Med Auto Cast 是 OPL 官方标准智能体之一。App 从软件包目录和已
 ```bash
 # macOS 首次缺少系统工具时安装；已有工具可跳过
 brew install python node ffmpeg imagemagick webp flac
-bash runtime/workbench/scripts/setup_workbench.sh --workspace "$HOME/MedAutoCastWorkspace"
+bash opl-autocast/runtime/workbench/scripts/setup_workbench.sh --workspace "$HOME/MedAutoCastWorkspace"
 ```
 
 脚本初始化通用代码和有效配置，在制作目录创建独立 `.venv`，安装核心 Python 包、锁定版本的 Playwright 与 Chromium，并实际启动浏览器检查 Canvas。中文字体优先使用配置，再发现系统中文字体；缺字体时会给出修复提示。不会安装到插件缓存，不覆盖已有作品和专用代码，不下载 VoxCPM2/H3 权重，不修改已登记作者声线。
 
-新工作区使用“尚未设定身份、不露脸、无头像”的技术初始档案，视觉默认 hand-drawn collage。它不冒充任何医生，作者基线各项保持 pending。开始正式制作前，智能体先确定医生/作者形象与声音：有授权参考音频用登记的 VoxCPM2；未提供声线或主动选择跳过时使用 Edge XiaoyiNeural。已有声线但 VoxCPM2 不可用时明确报缺项，不静默改用 Edge。用户主动跳过时执行 `.venv/bin/python scripts/configure_voice.py --mode edge`，保留参考音频；恢复时用 `--mode reference`。
+新工作区使用“尚未设定身份、不露脸、无头像”的技术初始档案，视觉默认 hand-drawn collage。它不冒充任何医生，作者基线各项保持 pending。开始正式制作前，智能体先确定医生/作者形象与声音：有授权参考音频用登记的 VoxCPM2；未提供声线或主动选择跳过时使用 Edge XiaoyiNeural。已有声线但 VoxCPM2 不可用时明确报缺项，不静默改用 Edge。用户主动跳过时执行 `.venv/bin/python opl-autocast/runtime/workbench/scripts/configure_voice.py --mode edge`，保留参考音频；恢复时用 `--mode reference`。
 
 ## 最小需求与可选能力
 
@@ -49,16 +49,16 @@ JS 渲染不要求视频生成模型或专用 GPU。建议从 16 GB 内存、SSD
 在制作目录执行：
 
 ```bash
-bash scripts/setup_workbench.sh --check
+bash opl-autocast/runtime/workbench/scripts/setup_workbench.sh --check
 # 不生成媒体的 JSON 报告；--strict 让未就绪时返回失败码
 .venv/bin/python scripts/environment_check.py --workspace . --pretty --strict
 # 2 秒静音技术片，验证 Canvas 定帧、编码和解码，不代表医学样片
 node scripts/smoke_local_animation.mjs
 ```
 
-检查报告结合 `contracts/pack_doctor.json` 列出缺项、实际解释器、浏览器启动结果和对应修复命令；未选中的模型缺失不阻断核心安装。`selected_narration` 单独报告当前声音依赖：选了 Edge 就检查 edge-tts，选了 VoxCPM2 就检查运行时、模型配置和参考音频路径；缺项时整体返回 `needs_setup`，仍保留独立的 `core_ready`。`ready` 仅表示环境和配置通过，不代表模型完整或合成成功，`production_ready` 始终为 false。语气稳定性、素材与医学关系、整片视听、发布资格必须按制作 SOP 另行验收。
+检查报告结合 `environment_check.py` 诊断结果列出缺项、实际解释器、浏览器启动结果和对应修复命令；未选中的模型缺失不阻断核心安装。`selected_narration` 单独报告当前声音依赖：选了 Edge 就检查 edge-tts，选了 VoxCPM2 就检查运行时、模型配置和参考音频路径；缺项时整体返回 `needs_setup`，仍保留独立的 `core_ready`。`ready` 仅表示环境和配置通过，不代表模型完整或合成成功，`production_ready` 始终为 false。语气稳定性、素材与医学关系、整片视听、发布资格必须按制作 SOP 另行验收。
 
-已有工作台先用其原安装脚本或随包 `environment_check --workspace <目录>` 检查。旧工作区缺新入口时可执行 `python3 runtime/workbench/scripts/init_workbench.py --workspace <目录> --upgrade`，或运行该工作区的 `scripts/setup_workbench.sh`；两者只补齐缺失目录、入口脚本和入口标记，不整目录覆盖。新建隔离工作区也是可选路径。具体工具调用见[工作台接入](workspace-adapter.md)，VoxCPM2 见[后端说明](README.md)。
+已有工作台先用其原安装脚本或随包 `environment_check --workspace <目录>` 检查。旧工作区缺新入口时可执行 `python3 runtime/workbench/scripts/init_workbench.py --workspace <目录> --upgrade`，或运行该工作区的 `opl-autocast/runtime/workbench/scripts/setup_workbench.sh`；两者只补齐缺失目录、入口脚本和入口标记，不整目录覆盖。新建隔离工作区也是可选路径。具体工具调用见[工作台接入](workspace-adapter.md)，VoxCPM2 见[后端说明](README.md)。
 
 首片创作、分层素材、字幕与固定表达的默认方法见[新用户首片 SOP](medical-sop/14_新用户首片SOP.md)。
 

@@ -15,13 +15,8 @@ metadata:
 
 ## 按需参考手册（Progressive Disclosure）
 
-以下详细规程已无损拆分至 `references/`，按当前任务阶段按需读取：
+以下详细规程已按职责整编至 `references/`，按当前任务阶段按需读取：
 
 - [核心工作流与基线要求](references/00-core-workflow.md) (7.2 KB)
-- [模块化镜头审片](references/01-section.md) (8.4 KB)
-- [候选观看法](references/02-section.md) (2.0 KB)
-- [成片观看法](references/03-section.md) (2.9 KB)
-- [记录与交接](references/04-section.md) (8.1 KB)
-- [四层问题根因路由与视觉 QA 复核](references/05-section.md) (3.0 KB)
-- [2026-12 v2 初稿反 PPT 硬门禁与自由 Canvas2D 标准](references/06-2026-12-v2-ppt-canvas2d.md) (0.9 KB)
-- [同语种字幕 100% 逐字逐词同源门禁](references/07-section.md) (0.4 KB)
+- [模块化镜头审片、候选观看与成片观看](references/01-shot-and-candidate-review.md) (13.4 KB)
+- [记录交接、四层路由与 v2 反 PPT / 字幕门禁](references/02-routing-handoff-and-v2-gates.md) (12.4 KB)
